@@ -453,6 +453,45 @@ uses plain Fireball or Fire Trap as a stand-in, labelled in the skill
 group) are flagged, not guessed. Build this after PoB's 3.30 update, so the
 test build calculates its real skill.
 
+### 3.15 Endgame readiness check (added 2026-11-28, owner's request)
+
+"Is this build ready for X?" answered per content, from numbers the app
+already calculates. Expands §3.12 item 5.
+
+1. **Content ladder**: T16 maps, juiced T16 ("T16.5": Originator-influenced,
+   can roll tier 17 mods), T17 maps, pinnacle bosses, uber pinnacle bosses.
+   Each gets a verdict: **ready**, **slow** (survives, kills take long),
+   **risky** (kills fast enough, a measured weak spot), or **not ready**,
+   with the one or two numbers that decided it.
+2. **What is measured** (all from PoB through the engine):
+   - boss-mode DPS of the chosen main skill (§3.14) against each content's
+     DPS threshold;
+   - max hit per damage type and life against each content's big-hit
+     threshold (physical slams are the usual weak spot);
+   - Righteous Fire / self-damage margin (§3.14 item 6) under that content's
+     typical mods; T16.5 and T17 combine two recovery or resistance mods;
+   - reflect immunity: a build whose damage is all damage over time
+     (average hit 0) is immune to reflect map mods;
+   - deal-breaker map mods for the build, e.g. "Players cannot Regenerate
+     Life, Mana or Energy Shield" for a Righteous Fire or regeneration build.
+3. **Thresholds are data, not code**: a file per league with each content's
+   DPS and max-hit thresholds, its source (guide or ladder) and the date
+   checked. They are community rules of thumb and change each league; the
+   panel shows the source next to each verdict. Research them when building
+   this (CLAUDE.md: don't trust memory for league mechanics).
+4. **Map check from a copied map**: Ctrl+C on a map in game (copied item
+   text, allowed by §4) → its mods run as trials against the build (the
+   engine already has `trials` and `withLines`) → "run it" or "skip: this
+   mod makes your Righteous Fire burn faster than you regenerate".
+5. **Limits shown with the verdict**: PoB doesn't model boss mechanics
+   (ground degens, adds, phases), assumes full uptime on the target, and
+   doesn't know the player's skill. Gear cost is §3.12 item 3.
+
+Test builds: Goratha's live build (Fireball of Radiation Reliquarian, 234k
+boss DPS, 17.3k physical max hit) should read T16 ready, pinnacle slow, uber
+not ready; the stronger Reliquarian he was compared with (1.17M boss DPS,
+10.4k physical max hit) pinnacle ready, uber risky on physical max hit.
+
 ### 3.10 Patch impact (added 2026-10-10; built 2026-11-18 as v0.18.0)
 
 When the bundled PoB is updated for a patch, recalculate saved builds and
@@ -560,7 +599,7 @@ Feared, 70 div?"); each is a feature the app could do itself:
    whose priced gear fits, ranked by uber DPS and lowest max hit.
 5. **Content readiness**: a checklist for a named fight (e.g. The Feared,
    uber pinnacles) from the boss-mode numbers: uber DPS, max hit per damage
-   type, resists, block / suppression. Thresholds need research per fight.
+   type, resists, block / suppression. Thresholds need research per fight. Planned in §3.15.
 6. **Compare my build to a ladder build** (session 7): what to change first,
    priced.
 7. **Mercenary from the ladder** (session 10): the class and items that
@@ -809,7 +848,8 @@ One session = one row. Each ends with a pushed build you can install from CI.
 | 10 | League mechanics for 3.30 (§3.13, §3.6): the Wickerman first (v0.14.0), then Fates (v0.16.0), then mercenaries (v0.17.0) | Your body parts ranked on your build; a copied body part says whether to attach it; every Fate judged on your build; what your Link skills give your mercenary |
 | 7d | Minion builds (built 2026-11-02) (spectres, golems, Animate Guardian…): PoB puts their damage in the minion's output (`output.Minion`), so every advisor sees DPS 0 and ranks by effective HP only (found 2026-11-02 on a level 100 spectre Necromancer from the ladder) | A spectre build's passives, items, item check, comparison and audit are ranked by its minions' DPS |
 | 11 | Next, once Path of Building's 3.30 update is out: update PoB (`src-tauri/pob-version.txt`), then build tiers and the main skill (§3.14): tier picker, progression table, compare by tier, main skill picker, Full DPS, Righteous Fire margin warning, mana check (built 2026-11-18 as v0.15.0) | The streamer test build shows all five tiers with its real Fireball of Radiation; your builds pick a tier and a main skill; an auto-cast main skill is ranked by its own DPS; the test build's audit shows its Righteous Fire margin and which map mods would make it burn faster than it regenerates |
-| later | Patch impact (§3.10, built 2026-11-18 as v0.18.0); content readiness and Foulborn uniques (§3.12); PoE2 via PoB's PoE2 version; Claude explanations | — |
+| 12 | Endgame readiness check (§3.15): a verdict per content from boss DPS, max hits and self-damage margin; thresholds per league as data; map check from a copied map | Goratha's live build reads T16 ready, pinnacle slow, uber not ready, each with its deciding numbers; copying a "cannot regenerate" map says skip for a Righteous Fire build |
+| later | Patch impact (§3.10, built 2026-11-18 as v0.18.0); Foulborn uniques (§3.12); PoE2 via PoB's PoE2 version; Claude explanations | — |
 
 ## 8. Open questions
 
