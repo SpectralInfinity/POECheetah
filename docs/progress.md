@@ -61,8 +61,9 @@
       "Recalculate all" once; builds saved before v0.18.0 count as calculated
       by an earlier Path of Building. Released 2026-11-28.)
 - [ ] 12. Endgame readiness check (design doc §3.15): a verdict per
-      content (T16, T16.5, T17, pinnacle, uber) from boss DPS, max hits and
-      the Righteous Fire margin; thresholds per league as data; map check
+      content (T16, T16.5, T17, pinnacle, uber) from boss DPS, mapping
+      damage per cast (DPS × debuff duration), max hits and the Righteous
+      Fire margin; thresholds per league as data; map check
       from a copied map.
 - [ ] 13. Dead passives and respec plan (design doc §3.1) and dead supports
       (§3.9): allocated points and support gems that change nothing, why,

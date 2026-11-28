@@ -411,6 +411,11 @@ with PoB's pinnacle-boss settings, and show both next to the configured
 number. Also rank alternative support gems for the main skill, pantheon
 choices and flask mods ("try every option in PoB and rank").
 
+**Two scores for support ranking (added 2026-11-28).** For a
+non-stacking damage-over-time skill, rank each support swap by boss DPS and
+by mapping damage per cast (DPS × duration, §3.15 item 2): Swift Affliction
+gains boss DPS but shortens the burn, Efficacy lengthens it.
+
 **Dead supports (added 2026-11-28, owner's request).** The ranking above
 only looks at the main skill; supports elsewhere can do nothing at all.
 For every support gem in every enabled group of the active skill set:
@@ -558,6 +563,13 @@ already calculates. Expands §3.12 item 5.
      (average hit 0) is immune to reflect map mods;
    - deal-breaker map mods for the build, e.g. "Players cannot Regenerate
      Life, Mana or Energy Shield" for a Righteous Fire or regeneration build.
+   - **mapping damage per cast** (added 2026-11-28, owner's request): for a
+     damage-over-time skill whose debuff doesn't stack (Fireball of
+     Radiation, Righteous Fire's burn is not cast), mapping is "cast once at
+     the pack and move on", so score it with DPS × debuff duration (PoB's
+     `Duration`), not DPS alone; bosses keep DPS (you recast before the
+     debuff ends). Show both, and use the mapping number for the T16 / T16.5
+     / T17 verdicts and the boss number for pinnacle and uber.
 3. **Thresholds are data, not code**: a file per league with each content's
    DPS and max-hit thresholds, its source (guide or ladder) and the date
    checked. They are community rules of thumb and change each league; the
@@ -570,6 +582,14 @@ already calculates. Expands §3.12 item 5.
 5. **Limits shown with the verdict**: PoB doesn't model boss mechanics
    (ground degens, adds, phases), assumes full uptime on the target, and
    doesn't know the player's skill. Gear cost is §3.12 item 3.
+
+Measured 2026-11-28 on the level 91 Fireball of Radiation Reliquarian
+(conservative DPS × duration): Greater Multiple Projectiles + Efficacy 947k
+per burn (151k boss DPS); Controlled Destruction + Swift Affliction 964k
+(237k boss, +57%) because Swift Affliction shortens the burn to 1.22 s;
+Controlled Destruction + Efficacy 1.32M (210k boss, +39%) is the best
+all-round pair. Support ranking (§3.9) should rank by both numbers too, so
+it doesn't call Swift Affliction a mapping upgrade.
 
 Test builds: Goratha's live build (Fireball of Radiation Reliquarian, 234k
 boss DPS, 17.3k physical max hit) should read T16 ready, pinnacle slow, uber
@@ -932,7 +952,7 @@ One session = one row. Each ends with a pushed build you can install from CI.
 | 10 | League mechanics for 3.30 (§3.13, §3.6): the Wickerman first (v0.14.0), then Fates (v0.16.0), then mercenaries (v0.17.0) | Your body parts ranked on your build; a copied body part says whether to attach it; every Fate judged on your build; what your Link skills give your mercenary |
 | 7d | Minion builds (built 2026-11-02) (spectres, golems, Animate Guardian…): PoB puts their damage in the minion's output (`output.Minion`), so every advisor sees DPS 0 and ranks by effective HP only (found 2026-11-02 on a level 100 spectre Necromancer from the ladder) | A spectre build's passives, items, item check, comparison and audit are ranked by its minions' DPS |
 | 11 | Next, once Path of Building's 3.30 update is out: update PoB (`src-tauri/pob-version.txt`), then build tiers and the main skill (§3.14): tier picker, progression table, compare by tier, main skill picker, Full DPS, Righteous Fire margin warning, mana check (built 2026-11-18 as v0.15.0) | The streamer test build shows all five tiers with its real Fireball of Radiation; your builds pick a tier and a main skill; an auto-cast main skill is ranked by its own DPS; the test build's audit shows its Righteous Fire margin and which map mods would make it burn faster than it regenerates |
-| 12 | Endgame readiness check (§3.15): a verdict per content from boss DPS, max hits and self-damage margin; thresholds per league as data; map check from a copied map | Goratha's live build reads T16 ready, pinnacle slow, uber not ready, each with its deciding numbers; copying a "cannot regenerate" map says skip for a Righteous Fire build |
+| 12 | Endgame readiness check (§3.15): a verdict per content from boss DPS, mapping damage per cast (DPS × debuff duration), max hits and self-damage margin; thresholds per league as data; map check from a copied map | Goratha's live build reads T16 ready, pinnacle slow, uber not ready, each with its deciding numbers; copying a "cannot regenerate" map says skip for a Righteous Fire build |
 | 13 | Dead passives and respec plan (§3.1), dead supports (§3.9) and the mana reservation check for every skill (§3.14 item 8): allocated points and support gems that change nothing, why, and what to use instead; every skill castable with the mana left | The level 91 test build lists Dreamer, Dynamo, Endurance and Potency of Will as dead (with the masteries Dreamer and Dynamo hold), keeps Expertise for dexterity, its respec plan matches the hand-made one (Acrimony, shield block cluster), and Combustion with Storm Brand is dead with Pact of Beidat suggested for the socket; Goratha's live build shows every skill paid in life and says a new Pact must go in a Lifetap group |
 | later | Patch impact (§3.10, built 2026-11-18 as v0.18.0); Foulborn uniques (§3.12); PoE2 via PoB's PoE2 version; Claude explanations | — |
 
