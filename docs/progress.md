@@ -59,7 +59,13 @@
 - [x] Patch impact (design doc §3.10, from the "later" row). (Built
       2026-11-18 as v0.18.0; check once: install, open the app and use
       "Recalculate all" once; builds saved before v0.18.0 count as calculated
-      by an earlier Path of Building.)
+      by an earlier Path of Building. Released 2026-11-28.)
+- [ ] 12. Endgame readiness check (design doc §3.15): a verdict per
+      content (T16, T16.5, T17, pinnacle, uber) from boss DPS, max hits and
+      the Righteous Fire margin; thresholds per league as data; map check
+      from a copied map.
+- [ ] 13. Dead passives and respec plan (design doc §3.1): allocated points
+      that change nothing, why, and where to spend them.
 
 ## Session notes
 
@@ -402,3 +408,4 @@
 | 2026-11-02 | 7c, 7b, 7d. Build audit; meta comparison; minion builds | 84% → (reset) → 66% | 27% → 39% | Same conversation, three sessions back to back; the 5-hour window reset in between, so only the weekly figure covers all three; includes the owner's feedback round on 7c and live poe.ninja checks |
 | 2026-11-03 – 11-07 | 8, 9, 10 (part 1). Run tracker and overlay; earnings; 3.30 prep and the Wickerman | not recorded | not recorded | Same long conversation; the owner didn't log these |
 | 2026-11-18 | 11. PoB 3.30 (v2.68.1), build tiers, main skill, Righteous Fire and mana checks | ? → 69% | ? → 29% | Same conversation, after a weekly reset; includes the 3.30 patch-note and build research, the GitHub storage investigation, and the release |
+| 2026-11-18 – 11-28 | 10 (parts 2, 3), patch impact; roadmap rows 12–13 | ? → 69% | (weekly reset) → 13% | Same conversation; Fates (v0.16.0), mercenaries (v0.17.0), patch impact (v0.18.0, released 2026-11-28); includes comparing three Fireball of Radiation builds with the engine (gem, passive and gear tests) that led to rows 12 and 13 |
