@@ -105,12 +105,16 @@ only explains them; it never invents them.
   advisor only ranks adding points, so it misses points that do nothing.
   1. For each allocated notable, keystone and small node that is a leaf
      (removing it disconnects nothing), remove it with PoB's `removeNodes`
-     and record the DPS, EHP, life and max-hit change. Under 0.5% on all of
-     them = **dead**. Travel nodes that only lead to dead nodes are dead too
+     and record the DPS, EHP, life, max-hit, skill cost (life and mana)
+     and mana unreserved / mana sustain change. Under 0.5% on all of them =
+     **dead**. A notable that is the only one next to an allocated mastery
+     also turns that mastery off: say so and count the mastery's change
+     (e.g. Dreamer holds "12% increased Mana Reservation Efficiency"). Travel nodes that only lead to dead nodes are dead too
      (free the whole branch).
-  2. Say why when it can be told from the build: mana nodes when every
-     skill costs life (Lifetap) or mana unreserved stays positive without
-     them; charge nodes when the config doesn't use that charge; duration
+  2. Say why when it can be told from the build: mana cost nodes when
+     the skills that use them cost life (Lifetap moves the base cost to life
+     before cost modifiers, so mana cost efficiency no longer applies to
+     them), as long as the skills still paid in mana stay sustainable; charge nodes when the config doesn't use that charge; duration
      nodes that don't change DPS.
   3. Keep nodes that meet an attribute or other requirement: dropping
      them would leave gear or gems unusable (check `Req*` against the
@@ -119,8 +123,11 @@ only explains them; it never invents them.
      candidates for the chosen goal (Damage / Defence / Balanced), with the
      total change before → after and the regret points to refund.
   Test build (2026-11-28): a level 91 Fireball of Radiation Reliquarian
-  where Dreamer, Dynamo, Endurance and Potency of Will each cost 0 DPS and
-  0 EHP (Lifetap on every skill, endurance charges off), Expertise is kept
+  where Dreamer, Dynamo, Endurance and Potency of Will each cost 0 DPS,
+  0 EHP and 0 life cost (Lifetap on the damage skills, endurance charges
+  off), but dropping Dreamer and Dynamo also turns off their mana
+  masteries: mana unreserved 190 → 81 for Flammability, Flame Dash and
+  Shield Charge, which still cost mana; Expertise is kept
   for the dexterity requirement, and the points buy Acrimony (+7.5% DPS)
   and the shield block cluster (Arcane Sanctuary, Sanctuary, Safeguard:
   EHP +17%). The same session found its Fireball links were worth +57%
