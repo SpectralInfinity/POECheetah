@@ -64,8 +64,9 @@
       content (T16, T16.5, T17, pinnacle, uber) from boss DPS, max hits and
       the Righteous Fire margin; thresholds per league as data; map check
       from a copied map.
-- [ ] 13. Dead passives and respec plan (design doc §3.1): allocated points
-      that change nothing, why, and where to spend them.
+- [ ] 13. Dead passives and respec plan (design doc §3.1) and dead supports
+      (§3.9): allocated points and support gems that change nothing, why,
+      and what to use instead.
 
 ## Session notes
 

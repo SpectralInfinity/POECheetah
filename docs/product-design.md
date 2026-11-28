@@ -411,6 +411,31 @@ with PoB's pinnacle-boss settings, and show both next to the configured
 number. Also rank alternative support gems for the main skill, pantheon
 choices and flask mods ("try every option in PoB and rank").
 
+**Dead supports (added 2026-11-28, owner's request).** The ranking above
+only looks at the main skill; supports elsewhere can do nothing at all.
+For every support gem in every enabled group of the active skill set:
+1. Remove it and recalculate the build (main skill DPS, Full DPS, EHP,
+   sustain) and the skills it supports (engine `skills`). No change on
+   any of them = **dead**.
+2. Say why when PoB's output shows it, e.g. an ignite support (Combustion)
+   on a skill with no fire damage and no "can ignite" modifier, or on
+   damage-over-time skills that never hit; a hit support on a skill that
+   doesn't hit; a support on a skill it can't support.
+3. Where the effect is a debuff on the enemy that PoB applies to other
+   skills (Combustion's −fire resistance, exposure), measure it on the
+   main skill, not on the supported skill.
+4. Suggest what to put in the freed socket: the best of §3.9's ranked
+   supports for that group, or a gem from another group that needs a link
+   (e.g. Pact of Beidat for clear in place of Greater Multiple Projectiles).
+Groups on the weapon swap or disabled are listed separately ("not in
+use"), not as dead.
+
+Test build (2026-11-28, the level 91 Fireball of Radiation Reliquarian):
+Combustion with Storm Brand (pure lightning, 150–449 base, no fire, so no
+ignite despite PoB's 95% ignite chance) is dead; the second Combustion with
+Fireball of Radiation on the weapon swap is "not in use" and would be dead
+anyway (no hits).
+
 ### 3.14 Build tiers and the main skill (added 2026-11-15, owner's request; built 2026-11-18 as v0.15.0)
 
 Found on a streamer's 3.30 build (`docs/test-builds/goratha-fireball-radiation-rf.txt`):
@@ -882,7 +907,7 @@ One session = one row. Each ends with a pushed build you can install from CI.
 | 7d | Minion builds (built 2026-11-02) (spectres, golems, Animate Guardian…): PoB puts their damage in the minion's output (`output.Minion`), so every advisor sees DPS 0 and ranks by effective HP only (found 2026-11-02 on a level 100 spectre Necromancer from the ladder) | A spectre build's passives, items, item check, comparison and audit are ranked by its minions' DPS |
 | 11 | Next, once Path of Building's 3.30 update is out: update PoB (`src-tauri/pob-version.txt`), then build tiers and the main skill (§3.14): tier picker, progression table, compare by tier, main skill picker, Full DPS, Righteous Fire margin warning, mana check (built 2026-11-18 as v0.15.0) | The streamer test build shows all five tiers with its real Fireball of Radiation; your builds pick a tier and a main skill; an auto-cast main skill is ranked by its own DPS; the test build's audit shows its Righteous Fire margin and which map mods would make it burn faster than it regenerates |
 | 12 | Endgame readiness check (§3.15): a verdict per content from boss DPS, max hits and self-damage margin; thresholds per league as data; map check from a copied map | Goratha's live build reads T16 ready, pinnacle slow, uber not ready, each with its deciding numbers; copying a "cannot regenerate" map says skip for a Righteous Fire build |
-| 13 | Dead passives and respec plan (§3.1): allocated points that change nothing, why, and where to spend them | The level 91 test build lists Dreamer, Dynamo, Endurance and Potency of Will as dead, keeps Expertise for dexterity, and its respec plan matches the hand-made one (Acrimony, shield block cluster) |
+| 13 | Dead passives and respec plan (§3.1) and dead supports (§3.9): allocated points and support gems that change nothing, why, and what to use instead | The level 91 test build lists Dreamer, Dynamo, Endurance and Potency of Will as dead (with the masteries Dreamer and Dynamo hold), keeps Expertise for dexterity, its respec plan matches the hand-made one (Acrimony, shield block cluster), and Combustion with Storm Brand is dead with Pact of Beidat suggested for the socket |
 | later | Patch impact (§3.10, built 2026-11-18 as v0.18.0); Foulborn uniques (§3.12); PoE2 via PoB's PoE2 version; Claude explanations | — |
 
 ## 8. Open questions
