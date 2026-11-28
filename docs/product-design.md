@@ -565,7 +565,8 @@ already calculates. Expands §3.12 item 5.
      Life, Mana or Energy Shield" for a Righteous Fire or regeneration build.
    - **mapping damage per cast** (added 2026-11-28, owner's request): for a
      damage-over-time skill whose debuff doesn't stack (Fireball of
-     Radiation, Righteous Fire's burn is not cast), mapping is "cast once at
+     Radiation; not Righteous Fire, which burns around you nonstop), mapping
+     is "cast once at
      the pack and move on", so score it with DPS × debuff duration (PoB's
      `Duration`), not DPS alone; bosses keep DPS (you recast before the
      debuff ends). Show both, and use the mapping number for the T16 / T16.5
