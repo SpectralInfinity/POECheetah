@@ -66,7 +66,8 @@
       from a copied map.
 - [ ] 13. Dead passives and respec plan (design doc §3.1) and dead supports
       (§3.9): allocated points and support gems that change nothing, why,
-      and what to use instead.
+      and what to use instead; mana reservation check for every skill
+      (§3.14 item 8).
 
 ## Session notes
 

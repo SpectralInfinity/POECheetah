@@ -491,6 +491,32 @@ calculate another tier (checked 2026-11-15 on that build: five tiers, 28k to
    Spellslingers leave 96 of 768 mana and one aura at 28-60 (about 24 mana/s
    spent against 28 regenerated); one Spellslinger and two auras at 68+;
    self-cast with Lifetap and 94% reserved in Red Maps.
+8. **Mana reservation check, every skill** (added 2026-11-28, owner's
+   request; not built). Item 7 only looks at the main skill; a build with
+   almost all mana reserved can't cast any other skill that costs mana.
+   - Reservation breakdown: each aura, herald, Spellslinger, Blessing and
+     the like with the mana it reserves, and what raises reservation
+     efficiency (gear, gems, passives, masteries such as Dreamer's "12%
+     increased Mana Reservation Efficiency").
+   - Every enabled active skill in the tier (movement, curses, Pacts,
+     brands, guards): its cost per use and what pays it (mana, or life via
+     Lifetap / "cost life instead of mana"). Flag a skill whose mana cost
+     is above the mana left after reservations ("can't be cast"), and one
+     whose cost per use leaves less than a second of regeneration in
+     reserve ("thin"). Fixes in order: link it to Lifetap, move it into a
+     group that has Lifetap, or drop the cheapest-to-lose reservation.
+   - Adding a gem: when Compare, the support ranking or a dead-support
+     suggestion (§3.9) proposes a new active skill, say where it can go so
+     that it can be paid ("Pact of Beidat costs 33-44 mana and only 5 is
+     free: put it in the gloves with Lifetap, in place of Combustion").
+   - Engine: per-group cost outputs (`ManaCost`, `LifeCost`,
+     `ManaPerSecondCost`) by switching the main group, as `skills` does for
+     DPS, plus `ManaReserved` per reserving skill.
+   Test build: Goratha's live build, 5 of 713 mana unreserved in game
+   (PoB: 5 of 727), every active skill on Lifetap, so everything is
+   castable and a new Pact must join a Lifetap group; the level 91 build
+   after dropping Dreamer and Dynamo (81 unreserved) still casts
+   Flammability, Flame Dash and Shield Charge from mana.
 
 Built (v0.15.0): items 1-7. Tier choice and main skill are XML edits
 (`applyChoice` in `src/core/compare.ts`) applied before every calculation,
@@ -907,7 +933,7 @@ One session = one row. Each ends with a pushed build you can install from CI.
 | 7d | Minion builds (built 2026-11-02) (spectres, golems, Animate Guardian…): PoB puts their damage in the minion's output (`output.Minion`), so every advisor sees DPS 0 and ranks by effective HP only (found 2026-11-02 on a level 100 spectre Necromancer from the ladder) | A spectre build's passives, items, item check, comparison and audit are ranked by its minions' DPS |
 | 11 | Next, once Path of Building's 3.30 update is out: update PoB (`src-tauri/pob-version.txt`), then build tiers and the main skill (§3.14): tier picker, progression table, compare by tier, main skill picker, Full DPS, Righteous Fire margin warning, mana check (built 2026-11-18 as v0.15.0) | The streamer test build shows all five tiers with its real Fireball of Radiation; your builds pick a tier and a main skill; an auto-cast main skill is ranked by its own DPS; the test build's audit shows its Righteous Fire margin and which map mods would make it burn faster than it regenerates |
 | 12 | Endgame readiness check (§3.15): a verdict per content from boss DPS, max hits and self-damage margin; thresholds per league as data; map check from a copied map | Goratha's live build reads T16 ready, pinnacle slow, uber not ready, each with its deciding numbers; copying a "cannot regenerate" map says skip for a Righteous Fire build |
-| 13 | Dead passives and respec plan (§3.1) and dead supports (§3.9): allocated points and support gems that change nothing, why, and what to use instead | The level 91 test build lists Dreamer, Dynamo, Endurance and Potency of Will as dead (with the masteries Dreamer and Dynamo hold), keeps Expertise for dexterity, its respec plan matches the hand-made one (Acrimony, shield block cluster), and Combustion with Storm Brand is dead with Pact of Beidat suggested for the socket |
+| 13 | Dead passives and respec plan (§3.1), dead supports (§3.9) and the mana reservation check for every skill (§3.14 item 8): allocated points and support gems that change nothing, why, and what to use instead; every skill castable with the mana left | The level 91 test build lists Dreamer, Dynamo, Endurance and Potency of Will as dead (with the masteries Dreamer and Dynamo hold), keeps Expertise for dexterity, its respec plan matches the hand-made one (Acrimony, shield block cluster), and Combustion with Storm Brand is dead with Pact of Beidat suggested for the socket; Goratha's live build shows every skill paid in life and says a new Pact must go in a Lifetap group |
 | later | Patch impact (§3.10, built 2026-11-18 as v0.18.0); Foulborn uniques (§3.12); PoE2 via PoB's PoE2 version; Claude explanations | — |
 
 ## 8. Open questions
