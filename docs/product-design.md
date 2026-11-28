@@ -101,6 +101,32 @@ only explains them; it never invents them.
   as "Costs" under the other goals). Also lists free swaps for allocated
   masteries, and ascendancy notables within the free ascendancy points (ranked
   separately: they're a different kind of point).
+- **Dead passives and respec (added 2026-11-28, owner's request)**: the
+  advisor only ranks adding points, so it misses points that do nothing.
+  1. For each allocated notable, keystone and small node that is a leaf
+     (removing it disconnects nothing), remove it with PoB's `removeNodes`
+     and record the DPS, EHP, life and max-hit change. Under 0.5% on all of
+     them = **dead**. Travel nodes that only lead to dead nodes are dead too
+     (free the whole branch).
+  2. Say why when it can be told from the build: mana nodes when every
+     skill costs life (Lifetap) or mana unreserved stays positive without
+     them; charge nodes when the config doesn't use that charge; duration
+     nodes that don't change DPS.
+  3. Keep nodes that meet an attribute or other requirement: dropping
+     them would leave gear or gems unusable (check `Req*` against the
+     attribute after removal), and say so ("keeps dexterity at 101").
+  4. **Respec plan**: spend the freed points on the advisor's best
+     candidates for the chosen goal (Damage / Defence / Balanced), with the
+     total change before → after and the regret points to refund.
+  Test build (2026-11-28): a level 91 Fireball of Radiation Reliquarian
+  where Dreamer, Dynamo, Endurance and Potency of Will each cost 0 DPS and
+  0 EHP (Lifetap on every skill, endurance charges off), Expertise is kept
+  for the dexterity requirement, and the points buy Acrimony (+7.5% DPS)
+  and the shield block cluster (Arcane Sanctuary, Sanctuary, Safeguard:
+  EHP +17%). The same session found its Fireball links were worth +57%
+  boss DPS (Greater Multiple Projectiles and Efficacy → Controlled
+  Destruction and Swift Affliction); check that support gem
+  ranking (§3.9) finds it, including two swaps at once.
 
 ### 3.2 Item upgrade advisor (built in session 5)
 
@@ -849,6 +875,7 @@ One session = one row. Each ends with a pushed build you can install from CI.
 | 7d | Minion builds (built 2026-11-02) (spectres, golems, Animate Guardian…): PoB puts their damage in the minion's output (`output.Minion`), so every advisor sees DPS 0 and ranks by effective HP only (found 2026-11-02 on a level 100 spectre Necromancer from the ladder) | A spectre build's passives, items, item check, comparison and audit are ranked by its minions' DPS |
 | 11 | Next, once Path of Building's 3.30 update is out: update PoB (`src-tauri/pob-version.txt`), then build tiers and the main skill (§3.14): tier picker, progression table, compare by tier, main skill picker, Full DPS, Righteous Fire margin warning, mana check (built 2026-11-18 as v0.15.0) | The streamer test build shows all five tiers with its real Fireball of Radiation; your builds pick a tier and a main skill; an auto-cast main skill is ranked by its own DPS; the test build's audit shows its Righteous Fire margin and which map mods would make it burn faster than it regenerates |
 | 12 | Endgame readiness check (§3.15): a verdict per content from boss DPS, max hits and self-damage margin; thresholds per league as data; map check from a copied map | Goratha's live build reads T16 ready, pinnacle slow, uber not ready, each with its deciding numbers; copying a "cannot regenerate" map says skip for a Righteous Fire build |
+| 13 | Dead passives and respec plan (§3.1): allocated points that change nothing, why, and where to spend them | The level 91 test build lists Dreamer, Dynamo, Endurance and Potency of Will as dead, keeps Expertise for dexterity, and its respec plan matches the hand-made one (Acrimony, shield block cluster) |
 | later | Patch impact (§3.10, built 2026-11-18 as v0.18.0); Foulborn uniques (§3.12); PoE2 via PoB's PoE2 version; Claude explanations | — |
 
 ## 8. Open questions
