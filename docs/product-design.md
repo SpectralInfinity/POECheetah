@@ -411,6 +411,10 @@ with PoB's pinnacle-boss settings, and show both next to the configured
 number. Also rank alternative support gems for the main skill, pantheon
 choices and flask mods ("try every option in PoB and rank").
 
+Note (2026-11-28): the app's "boss" mode uses PoB's **Uber** Pinnacle Boss
+preset (`modeChanges` in `engine.lua`), not Guardian/Pinnacle. Boss DPS
+quoted from it is uber DPS; §3.15 shows pinnacle and uber separately.
+
 **Two scores for support ranking (added 2026-11-28).** For a
 non-stacking damage-over-time skill, rank each support swap by boss DPS and
 by mapping damage per cast (DPS × duration, §3.15 item 2): Swift Affliction
@@ -542,7 +546,7 @@ uses plain Fireball or Fire Trap as a stand-in, labelled in the skill
 group) are flagged, not guessed. Build this after PoB's 3.30 update, so the
 test build calculates its real skill.
 
-### 3.15 Endgame readiness check (added 2026-11-28, owner's request)
+### 3.15 Endgame readiness check (added 2026-11-28, owner's request; built 2026-11-28 as v0.19.0)
 
 "Is this build ready for X?" answered per content, from numbers the app
 already calculates. Expands §3.12 item 5.
@@ -596,6 +600,36 @@ Test builds: Goratha's live build (Fireball of Radiation Reliquarian, 234k
 boss DPS, 17.3k physical max hit) should read T16 ready, pinnacle slow, uber
 not ready; the stronger Reliquarian he was compared with (1.17M boss DPS,
 10.4k physical max hit) pinnacle ready, uber risky on physical max hit.
+
+Built as (v0.19.0): engine `readiness(xml, mapText)` runs the build in
+conservative mode against map monsters (enemy not a boss), PoB's
+Guardian/Pinnacle and Uber presets, each of PoB's 10 boss skill presets at
+both strengths (`Data/BossSkills.lua`: hits to die, `NumberOfDamagingHits`),
+nine common red map mods one at a time and "of Smothering" + "of Exposure"
+together (PoB's own map mods, `Data/ModMap.lua`), and, for a copied map,
+each of its mods PoB knows plus all of them together. PoB reads the boss and
+map-tier dropdowns from their controls, so the engine sets those too.
+`src/core/readiness.ts` turns it into ready / slow / risky / not ready per
+content with the deciding numbers, and run / careful / skip for a map;
+thresholds are `THRESHOLDS_330` with their sources (the uber figure is a
+community rule of thumb, the others are marked as Cheetah's estimates).
+Boss skills are split into ones to survive (Shaper Ball and Slam, Exarch
+Ball, Eater Beam, Maven Fireball), ones to avoid (Atziri Flameblast, Sirus
+Meteor, Maven's memory game: three hits per PoB's note) and damage over time
+(skipped). The "Endgame readiness" panel has a box to paste a copied map.
+
+Measured 2026-11-28 (conservative; per cast = DPS × duration):
+
+| Build | Maps per cast | Pinnacle DPS | Uber DPS | T16 | Juiced | Pinnacle | Uber |
+|---|---|---|---|---|---|---|---|
+| Goratha's live build | 2.0M | 780k | 234k | ready | risky (Smothering + Exposure −472 life/s) | slow | not ready (one-shot by uber Shaper Ball, Slam, Maven Fireball) |
+| The strong Reliquarian | 5.3M | 3.9M | 1.2M | ready | risky (−404 life/s) | risky (one-shot by Shaper Ball and Slam) | not ready |
+| The level 91 Reliquarian | 1.4M | 503k | 151k | ready | risky (−180 life/s) | risky (one-shot by Shaper Ball and Slam) | not ready |
+
+Not done: T17-only map mods and league mechanics (Ultimatum, Sanctum,
+Ritual) aren't in PoB, so a copied T17 map lists those as "PoB doesn't know
+this mod"; no max-hit threshold for maps (shown through map mods instead);
+content fit by mechanic (monsters come to you vs chasing) is not scored.
 
 ### 3.10 Patch impact (added 2026-10-10; built 2026-11-18 as v0.18.0)
 
@@ -953,7 +987,7 @@ One session = one row. Each ends with a pushed build you can install from CI.
 | 10 | League mechanics for 3.30 (§3.13, §3.6): the Wickerman first (v0.14.0), then Fates (v0.16.0), then mercenaries (v0.17.0) | Your body parts ranked on your build; a copied body part says whether to attach it; every Fate judged on your build; what your Link skills give your mercenary |
 | 7d | Minion builds (built 2026-11-02) (spectres, golems, Animate Guardian…): PoB puts their damage in the minion's output (`output.Minion`), so every advisor sees DPS 0 and ranks by effective HP only (found 2026-11-02 on a level 100 spectre Necromancer from the ladder) | A spectre build's passives, items, item check, comparison and audit are ranked by its minions' DPS |
 | 11 | Next, once Path of Building's 3.30 update is out: update PoB (`src-tauri/pob-version.txt`), then build tiers and the main skill (§3.14): tier picker, progression table, compare by tier, main skill picker, Full DPS, Righteous Fire margin warning, mana check (built 2026-11-18 as v0.15.0) | The streamer test build shows all five tiers with its real Fireball of Radiation; your builds pick a tier and a main skill; an auto-cast main skill is ranked by its own DPS; the test build's audit shows its Righteous Fire margin and which map mods would make it burn faster than it regenerates |
-| 12 | Endgame readiness check (§3.15): a verdict per content from boss DPS, mapping damage per cast (DPS × debuff duration), max hits and self-damage margin; thresholds per league as data; map check from a copied map | Goratha's live build reads T16 ready, pinnacle slow, uber not ready, each with its deciding numbers; copying a "cannot regenerate" map says skip for a Righteous Fire build |
+| 12 | Endgame readiness check (§3.15, built 2026-11-28 as v0.19.0): a verdict per content from boss DPS, mapping damage per cast (DPS × debuff duration), max hits and self-damage margin; thresholds per league as data; map check from a copied map | Goratha's live build reads T16 ready, pinnacle slow, uber not ready, each with its deciding numbers; copying a "cannot regenerate" map says skip for a Righteous Fire build |
 | 13 | Dead passives and respec plan (§3.1), dead supports (§3.9) and the mana reservation check for every skill (§3.14 item 8): allocated points and support gems that change nothing, why, and what to use instead; every skill castable with the mana left | The level 91 test build lists Dreamer, Dynamo, Endurance and Potency of Will as dead (with the masteries Dreamer and Dynamo hold), keeps Expertise for dexterity, its respec plan matches the hand-made one (Acrimony, shield block cluster), and Combustion with Storm Brand is dead with Pact of Beidat suggested for the socket; Goratha's live build shows every skill paid in life and says a new Pact must go in a Lifetap group |
 | later | Patch impact (§3.10, built 2026-11-18 as v0.18.0); Foulborn uniques (§3.12); PoE2 via PoB's PoE2 version; Claude explanations | — |
 

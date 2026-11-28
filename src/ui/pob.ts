@@ -7,6 +7,7 @@ import type { Calculated, CompareResult } from "../core/compare";
 import type { Mode } from "../core/goals";
 import type { ItemTrial } from "../core/itemCheck";
 import type { PassiveCandidate, PassiveResult } from "../core/passives";
+import type { ReadinessResult } from "../core/readiness";
 import type { UniqueTrial, UpgradeResult } from "../core/upgrades";
 import type { Stats } from "../core/stats";
 import { isTauri } from "../data/db";
@@ -121,6 +122,12 @@ export async function trials(
 ): Promise<{ before: Stats; results: { stats: Stats; unparsed: string[] }[] }> {
   if (!isTauri()) return previewTrials(xml, list);
   return invoke("pob_trials", { xml, mode, shared, trials: list });
+}
+
+/** Endgame readiness (design doc §3.15): maps, PoB's boss presets and boss skills, red map mods, and a copied map. */
+export async function readinessCheck(xml: string, mapText?: string): Promise<ReadinessResult> {
+  if (!isTauri()) return previewReadiness(xml, mapText);
+  return invoke<ReadinessResult>("pob_readiness", { xml, mapText: mapText || null });
 }
 
 /** The build in `mode` with each set of modifier lines added (3.30 Wickerman parts), and lines PoB doesn't understand. */
@@ -457,6 +464,45 @@ function previewTrials(xml: string, list: Trial[]) {
       if (t.lines?.some((l) => /less maximum Life/.test(l))) Object.assign(stats, { TotalEHP: (before.TotalEHP ?? 0) * 0.25, FireMaximumHitTaken: 50_000, LifeRegenRecovery: 300 });
       return { stats, unparsed: [] as string[] };
     }),
+  };
+}
+
+/** Sample readiness shaped like a Fireball of Radiation and Righteous Fire build. */
+function previewReadiness(xml: string, mapText?: string): ReadinessResult {
+  const dps = previewResult(xml).stats.CombinedDPS ?? 0;
+  const base: Stats = {
+    CombinedDPS: dps, TotalDot: dps, TotalDPS: 0, Duration: 1.9, Life: 5100, TotalEHP: 50_000,
+    PhysicalMaximumHitTaken: 15_000, FireMaximumHitTaken: 60_000, ColdMaximumHitTaken: 40_000,
+    LightningMaximumHitTaken: 55_000, ChaosMaximumHitTaken: 19_000, NetLifeRegen: 980, TotalBuildDegen: 400,
+  };
+  const at = (x: number, extra: Stats = {}): Stats => ({ ...base, CombinedDPS: dps * x, TotalDot: dps * x, ...extra });
+  const skill = (name: string, pinnacle: number, uber: number) => ({
+    name, damageType: "Spell",
+    pinnacle: { totalTakenHit: pinnacle, NumberOfDamagingHits: 5100 / pinnacle },
+    uber: { totalTakenHit: uber, NumberOfDamagingHits: 5100 / uber },
+  });
+  const smothering = { NetLifeRegen: 100 };
+  return {
+    mapping: at(1.4),
+    pinnacle: at(1),
+    uber: at(0.3),
+    bossSkills: [skill("Shaper Slam", 5000, 9400), skill("Exarch Ball", 1300, 1400), skill("Sirus Meteor", 9900, 16000)],
+    mapMods: [
+      { key: "of Smothering", stats: at(1.4, smothering) },
+      { key: "of Exposure", stats: at(1.4, { NetLifeRegen: 400 }) },
+      { key: "of Stasis", stats: at(1.4, { NetLifeRegen: -480 }) },
+    ],
+    juiced: at(1.4, { NetLifeRegen: -470 }),
+    map: mapText
+      ? {
+          tier: 16,
+          mods: [{ line: "Players have 60% less Recovery Rate of Life and Energy Shield", key: "of Smothering", slot: "Suffix", modelled: true }],
+          unmatched: [],
+          each: [{ key: "of Smothering", stats: at(1.4, smothering) }],
+          all: at(1.4, smothering),
+          base: at(1.4),
+        }
+      : null,
   };
 }
 

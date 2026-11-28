@@ -273,6 +273,14 @@ impl Engine {
         self.json("trials", vec![xml.into(), mode.as_str().into(), shared.clone(), trials.clone()])
     }
 
+    /// Endgame readiness (design doc §3.15): conservative mapping stats,
+    /// pinnacle and uber boss DPS, PoB's boss skill presets at both
+    /// strengths, red map mods one at a time and two recovery mods together,
+    /// and, when `map_text` (a copied map) is given, its mods.
+    pub fn readiness(&self, xml: &str, map_text: Option<&str>) -> Result<serde_json::Value, String> {
+        self.json("readiness", vec![xml.into(), map_text.unwrap_or("").into()])
+    }
+
     /// The build with each set of modifier lines added (as PoB custom
     /// modifiers, removed afterwards), with the config in `mode`, and which
     /// lines PoB's parser doesn't understand. For league effects PoB doesn't
@@ -322,6 +330,7 @@ impl Api {
             "modSets" => "add the modifiers",
             "skills" => "list the skills",
             "trials" => "try the changes",
+            "readiness" => "check endgame readiness",
             "mercenary" => "read the link skills",
             _ => "make a trade search",
         };

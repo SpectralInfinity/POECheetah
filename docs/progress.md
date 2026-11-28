@@ -60,11 +60,12 @@
       2026-11-18 as v0.18.0; check once: install, open the app and use
       "Recalculate all" once; builds saved before v0.18.0 count as calculated
       by an earlier Path of Building. Released 2026-11-28.)
-- [ ] 12. Endgame readiness check (design doc §3.15): a verdict per
+- [x] 12. Endgame readiness check (design doc §3.15): a verdict per
       content (T16, T16.5, T17, pinnacle, uber) from boss DPS, mapping
       damage per cast (DPS × debuff duration), max hits and the Righteous
       Fire margin; thresholds per league as data; map check
-      from a copied map.
+      from a copied map. (Built 2026-11-28 as v0.19.0; check once: paste a
+      real copied map from the game and see that its mods are read.)
 - [ ] 13. Dead passives and respec plan (design doc §3.1) and dead supports
       (§3.9): allocated points and support gems that change nothing, why,
       and what to use instead; mana reservation check for every skill
@@ -396,6 +397,17 @@
   group pinned): Reliquarian DPS 5.36M → 5.52M, chaos max hit 18,358 → 9,662
   with chaos resistance capped (cause not found yet); Luminary effective HP
   366,940 → 412,356, physical max hit 14,339 → 16,038; Goratha's unchanged.
+- **12 (endgame readiness):** engine `readiness` uses PoB's own boss skill
+  presets (`Data/BossSkills.lua`) and map mods (`Data/ModMap.lua`). Two
+  PoB quirks: the boss and map-tier dropdowns are read from their controls
+  (`varControls[...].selIndex`), not the config input, so the engine sets
+  both; and PoB's default enemy is already "Guardian/Pinnacle", so maps run
+  with "not a boss". Found on the way: the app's "boss" mode is PoB's Uber
+  preset, so earlier "boss DPS" figures were uber DPS. About 7 s a check.
+  Test builds: Goratha's live build T16 ready, juiced risky, pinnacle slow,
+  uber not ready; a made-up copied T16 map with "of Smothering", "of
+  Exposure", elemental reflect and Elemental Weakness says skip for all
+  three Righteous Fire builds.
 
 ## Usage log (claude.ai → Settings → Usage)
 
