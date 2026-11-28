@@ -82,6 +82,21 @@ describe("readiness", () => {
     expect(readiness(r)[0].reasons[0]).toMatch(/"of Smothering": reroll/);
   });
 
+  it("counts the life a Lifetap skill costs while casting", () => {
+    const cost = { LifePerSecondCost: 300 };
+    const r = result({
+      mapping: burnBuild(cost),
+      juiced: burnBuild({ ...cost, NetLifeRegen: 200 }),
+      mapMods: [{ key: "of Smothering", stats: burnBuild({ ...cost, NetLifeRegen: 100 }) }],
+    });
+    const [t16, juiced] = readiness(r);
+    expect(t16.verdict).toBe("risky");
+    expect(t16.reasons[0]).toMatch(/"of Smothering" you lose life while casting nonstop \(your skill costs 300 life\/s\)/);
+    expect(t16.notes[0]).toBe("Casting nonstop costs 300 life/s: 900 life/s of regeneration over your burn, 600 while casting.");
+    expect(juiced.reasons[0]).toMatch(/you lose 100 life\/s while casting nonstop/);
+    expect(readiness(result({ mapping: burnBuild({ LifePerSecondCost: 1000 }) }))[0].reasons[0]).toMatch(/lose 100 life\/s while casting nonstop.*even with no map mods/);
+  });
+
   it("ignores sustain for a build without self-damage", () => {
     const calm = burnBuild({ TotalBuildDegen: 0, NetLifeRegen: 0 });
     const [t16, juiced] = readiness(result({ mapping: calm, juiced: calm }));
@@ -115,6 +130,12 @@ describe("mapCheck", () => {
       "Safe: your damage is over time, and only hits are reflected.",
       "PoB doesn't know this mod.",
     ]);
+  });
+
+  it("says careful when casting would drain the life the map leaves", () => {
+    const r = map({ NetLifeRegen: 250 });
+    r.map!.base = burnBuild({ LifePerSecondCost: 300 });
+    expect(mapCheck(r)!.text).toBe("Careful: casting nonstop costs 300 life/s, so you lose 50 life/s while casting on this map.");
   });
 
   it("says careful when little regeneration is left, and run otherwise", () => {

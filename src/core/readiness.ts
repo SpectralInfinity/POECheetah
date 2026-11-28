@@ -155,6 +155,9 @@ export function hitShare(s: Stats): number {
 
 const selfDamage = (s: Stats) => n(s, "TotalBuildDegen") > 0;
 
+/** Life a second the main skill costs while cast nonstop (Lifetap, life costs). */
+export const castingCost = (s: Stats) => n(s, "LifePerSecondCost");
+
 function dpsVerdict(value: number, band: DpsBand, label: string): { verdict: Verdict; reason: string } {
   if (value >= band.ready) return { verdict: "ready", reason: `${label} ${short(value)} (ready at ${short(band.ready)})` };
   if (value >= band.slow)
@@ -183,21 +186,37 @@ function mapVerdict(
   const notes: string[] = [];
   if (selfDamage(r.mapping)) {
     const net = n(r.mapping, "NetLifeRegen");
+    const cost = castingCost(r.mapping);
+    const casting = cost > 0 ? ` while casting nonstop (your skill costs ${short(cost)} life/s)` : "";
+    const juicedNet = n(r.juiced, "NetLifeRegen");
+    const bad = r.mapMods.filter((m) => m.key !== "of Stasis" && n(m.stats, "NetLifeRegen") < 0);
+    const badCasting = r.mapMods.filter(
+      (m) => m.key !== "of Stasis" && n(m.stats, "NetLifeRegen") >= 0 && n(m.stats, "NetLifeRegen") < cost,
+    );
     if (net < 0) {
       verdict = worst(verdict, "not ready");
       reasons.unshift(`Your self-damage outpaces regeneration by ${short(-net)} life/s with no map mods.`);
-    } else if (juiced && n(r.juiced, "NetLifeRegen") < 0) {
+    } else if (net < cost) {
+      verdict = worst(verdict, "risky");
+      reasons.unshift(`You lose ${short(cost - net)} life/s${casting}, even with no map mods.`);
+    } else if (juiced && juicedNet < cost) {
       verdict = worst(verdict, "risky");
       reasons.unshift(
-        `With "of Smothering" and "of Exposure" together, you burn ${short(-n(r.juiced, "NetLifeRegen"))} life/s more than you regenerate.`,
+        juicedNet < 0
+          ? `With "of Smothering" and "of Exposure" together, you burn ${short(-juicedNet)} life/s more than you regenerate${cost > 0 ? `, ${short(cost - juicedNet)} life/s while casting` : ""}.`
+          : `With "of Smothering" and "of Exposure" together, you lose ${short(cost - juicedNet)} life/s${casting}.`,
       );
-    } else {
-      const bad = r.mapMods.filter((m) => m.key !== "of Stasis" && n(m.stats, "NetLifeRegen") < 0);
-      if (bad.length) {
-        verdict = worst(verdict, "risky");
-        reasons.unshift(`You burn faster than you regenerate with ${bad.map((m) => `"${m.key}"`).join(", ")}: reroll those maps.`);
-      }
+    } else if (bad.length) {
+      verdict = worst(verdict, "risky");
+      reasons.unshift(`You burn faster than you regenerate with ${bad.map((m) => `"${m.key}"`).join(", ")}: reroll those maps.`);
+    } else if (badCasting.length) {
+      verdict = worst(verdict, "risky");
+      reasons.unshift(
+        `With ${badCasting.map((m) => `"${m.key}"`).join(", ")} you lose life${casting}: reroll those maps or cast less.`,
+      );
     }
+    if (cost > 0)
+      notes.push(`Casting nonstop costs ${short(cost)} life/s: ${short(net)} life/s of regeneration over your burn, ${short(net - cost)} while casting.`);
     const stasis = r.mapMods.find((m) => m.key === "of Stasis");
     if (stasis && n(stasis.stats, "NetLifeRegen") < 0)
       notes.push('Skip maps with "Players cannot Regenerate Life, Mana or Energy Shield": your self-damage would kill you.');
@@ -300,12 +319,16 @@ export function mapCheck(r: ReadinessResult): MapCheck | null {
   for (const line of map.unmatched) mods.push({ line, note: "PoB doesn't know this mod." });
 
   const net = n(map.all, "NetLifeRegen");
+  const cost = castingCost(base);
   const hitDrop = lowestMaxHit(map.all) / lowestMaxHit(base);
   let decision: MapCheck["decision"] = "run";
   let text = "Run it: none of the mods PoB knows hurts this build much.";
   if (burns && net < 0) {
     decision = "skip";
     text = `Skip it: together these mods make your self-damage outpace regeneration by ${short(-net)} life/s.`;
+  } else if (burns && net < cost) {
+    decision = "careful";
+    text = `Careful: casting nonstop costs ${short(cost)} life/s, so you lose ${short(cost - net)} life/s while casting on this map.`;
   } else if (hitDrop < 0.7) {
     decision = "careful";
     text = `Careful: your lowest max hit drops to ${short(lowestMaxHit(map.all))} (${Math.round((1 - hitDrop) * 100)}% lower).`;

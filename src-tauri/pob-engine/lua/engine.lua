@@ -1356,7 +1356,7 @@ end
 local READY_KEYS = { "CombinedDPS", "TotalDPS", "TotalDot", "AverageHit", "Duration", "Life", "EnergyShield",
 	"TotalEHP", "PhysicalMaximumHitTaken", "FireMaximumHitTaken", "ColdMaximumHitTaken",
 	"LightningMaximumHitTaken", "ChaosMaximumHitTaken", "LifeRegenRecovery", "TotalBuildDegen",
-	"NetLifeRegen", "totalTakenHit", "NumberOfDamagingHits" }
+	"NetLifeRegen", "LifePerSecondCost", "totalTakenHit", "NumberOfDamagingHits" }
 
 -- Map mods PoB lists but doesn't calculate (their effect is blank in ModMap.lua).
 local MAP_NOT_MODELLED = { Punishing = true, Mirrored = true, ["of Balance"] = true }

@@ -404,7 +404,10 @@
   both; and PoB's default enemy is already "Guardian/Pinnacle", so maps run
   with "not a boss". Found on the way: the app's "boss" mode is PoB's Uber
   preset, so earlier "boss DPS" figures were uber DPS. About 7 s a check.
-  Test builds: Goratha's live build T16 ready, juiced risky, pinnacle slow,
+  The margin counts the main skill's life cost while casting nonstop
+  (Lifetap: 255–313 life/s on the test builds), which turned T16 from ready
+  to risky for all three ("of Smothering" goes negative while casting).
+  Test builds: Goratha's live build T16 risky, juiced risky, pinnacle slow,
   uber not ready; a made-up copied T16 map with "of Smothering", "of
   Exposure", elemental reflect and Elemental Weakness says skip for all
   three Righteous Fire builds.

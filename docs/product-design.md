@@ -622,9 +622,15 @@ Measured 2026-11-28 (conservative; per cast = DPS × duration):
 
 | Build | Maps per cast | Pinnacle DPS | Uber DPS | T16 | Juiced | Pinnacle | Uber |
 |---|---|---|---|---|---|---|---|
-| Goratha's live build | 2.0M | 780k | 234k | ready | risky (Smothering + Exposure −472 life/s) | slow | not ready (one-shot by uber Shaper Ball, Slam, Maven Fireball) |
-| The strong Reliquarian | 5.3M | 3.9M | 1.2M | ready | risky (−404 life/s) | risky (one-shot by Shaper Ball and Slam) | not ready |
-| The level 91 Reliquarian | 1.4M | 503k | 151k | ready | risky (−180 life/s) | risky (one-shot by Shaper Ball and Slam) | not ready |
+| Goratha's live build | 2.0M | 780k | 234k | risky ("of Smothering" while casting) | risky (Smothering + Exposure −472 life/s, −727 casting) | slow | not ready (one-shot by uber Shaper Ball, Slam, Maven Fireball) |
+| The strong Reliquarian | 5.3M | 3.9M | 1.2M | risky (Smothering or Exposure while casting) | risky (−404 life/s, −717 casting) | risky (one-shot by Shaper Ball and Slam) | not ready |
+| The level 91 Reliquarian | 1.4M | 503k | 151k | risky ("of Smothering" while casting) | risky (−180 life/s, −481 casting) | risky (one-shot by Shaper Ball and Slam) | not ready |
+
+The Righteous Fire margin also counts the main skill's life cost while
+cast nonstop (`LifePerSecondCost`: Lifetap Fireball of Radiation costs
+255–313 life/s on these builds), added after the level 91 build's player
+reported dying while standing in Ultimatum: 690 life/s over the burn, 389
+while casting.
 
 Not done: T17-only map mods and league mechanics (Ultimatum, Sanctum,
 Ritual) aren't in PoB, so a copied T17 map lists those as "PoB doesn't know
