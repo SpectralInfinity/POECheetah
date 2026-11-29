@@ -68,8 +68,10 @@
       real copied map from the game and see that its mods are read.)
 - [ ] 13. Dead passives and respec plan (design doc §3.1) and dead supports
       (§3.9): allocated points and support gems that change nothing, why,
-      and what to use instead; mana reservation check for every skill
-      (§3.14 item 8).
+      and what to use instead; cross-skill effects PoB doesn't count
+      (Shade of Solaris from another skill's crit, Combustion's −fire
+      resistance; §3.9); mana reservation check for every skill (§3.14
+      item 8).
 
 ## Session notes
 
