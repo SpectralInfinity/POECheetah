@@ -59,7 +59,17 @@
 - [x] Patch impact (design doc §3.10, from the "later" row). (Built
       2026-11-18 as v0.18.0; check once: install, open the app and use
       "Recalculate all" once; builds saved before v0.18.0 count as calculated
-      by an earlier Path of Building.)
+      by an earlier Path of Building. Released 2026-11-28.)
+- [x] 12. Endgame readiness check (design doc §3.15): a verdict per
+      content (T16, T16.5, T17, pinnacle, uber) from boss DPS, mapping
+      damage per cast (DPS × debuff duration), max hits and the Righteous
+      Fire margin; thresholds per league as data; map check
+      from a copied map. (Built 2026-11-28 as v0.19.0; check once: paste a
+      real copied map from the game and see that its mods are read.)
+- [ ] 13. Dead passives and respec plan (design doc §3.1) and dead supports
+      (§3.9): allocated points and support gems that change nothing, why,
+      and what to use instead; mana reservation check for every skill
+      (§3.14 item 8).
 
 ## Session notes
 
@@ -362,7 +372,11 @@
   farming guide (the other guide sites are outside this environment's network
   allowlist; PoB 2.68.1 has no Fate data). New engine call `trials`: shared
   config (a map or pinnacle boss) plus per-trial config, modifier lines and a
-  raised enemy resistance (read from PoB's enemy modifiers). PoB applies
+  raised enemy resistance. Fixed in v0.19.0: the raise started from the
+  enemy's total resistance, which already includes the build's curses and
+  exposure, so PoB applied those twice; it now starts from the config value
+  or the boss preset's placeholder (`configNumber`). Doomsayer on the Fireball
+  of Radiation builds: −16% / −34% before, −58% / −67% after. PoB applies
   Withered on the player only with "CanBeWithered", so Conjurer is
   calculated as 90% increased chaos damage taken (15 stacks). On the owner's
   builds and Goratha's: Conductivity, Flammability and Scorch change nothing
@@ -387,6 +401,20 @@
   group pinned): Reliquarian DPS 5.36M → 5.52M, chaos max hit 18,358 → 9,662
   with chaos resistance capped (cause not found yet); Luminary effective HP
   366,940 → 412,356, physical max hit 14,339 → 16,038; Goratha's unchanged.
+- **12 (endgame readiness):** engine `readiness` uses PoB's own boss skill
+  presets (`Data/BossSkills.lua`) and map mods (`Data/ModMap.lua`). Two
+  PoB quirks: the boss and map-tier dropdowns are read from their controls
+  (`varControls[...].selIndex`), not the config input, so the engine sets
+  both; and PoB's default enemy is already "Guardian/Pinnacle", so maps run
+  with "not a boss". Found on the way: the app's "boss" mode is PoB's Uber
+  preset, so earlier "boss DPS" figures were uber DPS. About 7 s a check.
+  The margin counts the main skill's life cost while casting nonstop
+  (Lifetap: 255–313 life/s on the test builds), which turned T16 from ready
+  to risky for all three ("of Smothering" goes negative while casting).
+  Test builds: Goratha's live build T16 risky, juiced risky, pinnacle slow,
+  uber not ready; a made-up copied T16 map with "of Smothering", "of
+  Exposure", elemental reflect and Elemental Weakness says skip for all
+  three Righteous Fire builds.
 
 ## Usage log (claude.ai → Settings → Usage)
 
@@ -402,3 +430,4 @@
 | 2026-11-02 | 7c, 7b, 7d. Build audit; meta comparison; minion builds | 84% → (reset) → 66% | 27% → 39% | Same conversation, three sessions back to back; the 5-hour window reset in between, so only the weekly figure covers all three; includes the owner's feedback round on 7c and live poe.ninja checks |
 | 2026-11-03 – 11-07 | 8, 9, 10 (part 1). Run tracker and overlay; earnings; 3.30 prep and the Wickerman | not recorded | not recorded | Same long conversation; the owner didn't log these |
 | 2026-11-18 | 11. PoB 3.30 (v2.68.1), build tiers, main skill, Righteous Fire and mana checks | ? → 69% | ? → 29% | Same conversation, after a weekly reset; includes the 3.30 patch-note and build research, the GitHub storage investigation, and the release |
+| 2026-11-18 – 11-28 | 10 (parts 2, 3), patch impact; roadmap rows 12–13 | ? → 69% | (weekly reset) → 13% | Same conversation; Fates (v0.16.0), mercenaries (v0.17.0), patch impact (v0.18.0, released 2026-11-28); includes comparing three Fireball of Radiation builds with the engine (gem, passive and gear tests) that led to rows 12 and 13 |

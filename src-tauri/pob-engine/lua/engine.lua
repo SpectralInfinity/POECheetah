@@ -1308,6 +1308,14 @@ local TRIAL_KEYS = { "CombinedDPS", "TotalEHP", "Life", "EnergyShield", "Physica
 	"BleedAvoidChance", "PoisonAvoidChance", "ImpaleAvoidChance", "BlindAvoidChance", "BrittleAvoidChance",
 	"ShockAvoidChance", "CurseAvoidChance", "CurseEffectOnSelf" }
 
+--- A number config option as the calculation uses it: the input, else the
+--- placeholder PoB set for it (boss presets set enemy resistances that way).
+local function configNumber(var)
+	local configTab = build.configTab
+	local configSet = configTab.configSets[configTab.activeConfigSetId]
+	return tonumber(configTab.input[var]) or tonumber(configSet and configSet.placeholder[var]) or 0
+end
+
 local function merged(...)
 	local out = {}
 	for _, t in ipairs({ ... }) do
@@ -1325,13 +1333,15 @@ function api.trials(xmlText, mode, shared, trials)
 	return inMode("configured", function(original)
 		local base = merged(modeChanges(original, mode), shared)
 		local before = withConfig(original, base, function(out) return pick(out, TRIAL_KEYS) end)
-		local enemy = build.calcsTab.mainEnv.enemyDB
 		local results = array({})
 		for _, trial in ipairs(trials) do
 			local changes = merged(base, trial.config)
 			for element, add in pairs(trial.enemyResist or {}) do
-				local now = enemy:Sum("BASE", nil, element .. "Resist")
-				changes["enemy" .. element .. "Resist"] = now + add
+				-- Raise the enemy's own resistance (the config value or the boss
+				-- preset's placeholder), not its total: the total already has the
+				-- build's curses and exposure, which PoB would apply a second time.
+				local var = "enemy" .. element .. "Resist"
+				changes[var] = configNumber(var) + add
 			end
 			local lines = trial.lines or {}
 			local unparsed = array({})
@@ -1346,6 +1356,175 @@ function api.trials(xmlText, mode, shared, trials)
 		end
 		withConfig(original, {}, function() end)
 		return { before = before, results = results }
+	end)
+end
+
+
+-- Endgame readiness (design doc §3.15): the build against maps and bosses,
+-- in conservative mode, with PoB's own boss skill presets and map mods.
+
+local READY_KEYS = { "CombinedDPS", "TotalDPS", "TotalDot", "AverageHit", "Duration", "Life", "EnergyShield",
+	"TotalEHP", "PhysicalMaximumHitTaken", "FireMaximumHitTaken", "ColdMaximumHitTaken",
+	"LightningMaximumHitTaken", "ChaosMaximumHitTaken", "LifeRegenRecovery", "TotalBuildDegen",
+	"NetLifeRegen", "LifePerSecondCost", "totalTakenHit", "NumberOfDamagingHits" }
+
+-- Map mods PoB lists but doesn't calculate (their effect is blank in ModMap.lua).
+local MAP_NOT_MODELLED = { Punishing = true, Mirrored = true, ["of Balance"] = true }
+
+--- A map mod line with its numbers replaced, so "Players have -12% to all
+--- maximum Resistances" matches PoB's "Players have minus (%d to %d)%% to all
+--- maximum Resistances".
+local function mapLineKey(line)
+	line = line:lower():gsub("%%%%", "%%")
+	line = line:gsub("%(%%d to %%d%)", "#"):gsub("%%d", "#")
+	line = line:gsub("%([%d%.]+%-[%d%.]+%)", "#"):gsub("[%+%-]?[%d%.]+", "#")
+	line = line:gsub("minus #", "#"):gsub("[%+%-]#", "#"):gsub("%s+", " ")
+	return (line:gsub("^%s+", ""):gsub("%s+$", ""))
+end
+
+local function mapAffixIndex()
+	local slotOf = {}
+	for _, entry in ipairs(data.mapMods.Prefix) do slotOf[entry.val] = "Prefix" end
+	for _, entry in ipairs(data.mapMods.Suffix) do slotOf[entry.val] = "Suffix" end
+	local index = {}
+	for key, affix in pairs(data.mapMods.AffixData) do
+		if affix.tooltipLines and affix.tooltipLines[1] then
+			index[mapLineKey(affix.tooltipLines[1])] = { key = key, slot = slotOf[key] }
+		end
+	end
+	return index
+end
+
+-- Map curses ("Players are Cursed with Elemental Weakness"): PoB's config sets
+-- their level; maps apply level 10 in mid tiers and 15 in high tiers.
+local MAP_CURSES = { ["elemental weakness"] = "ElementalWeakness", enfeeble = "Enfeeble",
+	["temporal chains"] = "TemporalChains", vulnerability = "Vulnerability", flammability = "Flammability",
+	frostbite = "Frostbite", conductivity = "Conductivity", despair = "Despair", punishment = "Punishment" }
+
+--- Reads a copied map (Ctrl+C in game): its tier, the mods PoB knows (a
+--- curse on players as `curse`), and the other mod lines. The first section
+--- (class, rarity, name, base) and the "Travel to this Map" help are skipped.
+local function readMap(text)
+	local tier, mods, unmatched = nil, array({}), array({})
+	local index = mapAffixIndex()
+	local seen, section = {}, 1
+	for raw in (text or ""):gmatch("[^\r\n]+") do
+		local line = raw:gsub("%s*%(%a+%)%s*$", ""):gsub("^%s+", ""):gsub("%s+$", "")
+		if line:match("^%-%-%-") then
+			section = section + 1
+		elseif section > 1 then
+			local t = line:match("^Map Tier:%s*(%d+)")
+			if t then tier = tonumber(t) end
+			local hit = index[mapLineKey(line)]
+			local curse = line:match("^Players are Cursed with (.+)$")
+			curse = curse and MAP_CURSES[curse:lower()]
+			if hit and not seen[hit.key] then
+				seen[hit.key] = true
+				mods[#mods + 1] = { line = line, key = hit.key, slot = hit.slot,
+					modelled = hit.slot ~= nil and not MAP_NOT_MODELLED[hit.key] }
+			elseif curse then
+				mods[#mods + 1] = { line = line, key = "Cursed with " .. line:match("Cursed with (.+)$"), curse = curse, modelled = true }
+			elseif not line:match(":") and line:match("%a") and not line:match("Map Device") and not line:match("^Travel to") then
+				unmatched[#unmatched + 1] = line
+			end
+		end
+	end
+	return tier, mods, unmatched
+end
+
+local function mapTierValue(tier)
+	if tier == nil or tier >= 11 then return "HIGH" elseif tier >= 6 then return "MED" end
+	return "LOW"
+end
+
+--- Config changes that put `mods` (from readMap) on the map, at most four
+--- prefixes and four suffixes, as PoB's config allows.
+local function mapChanges(mods, tier)
+	local changes, used = { multiplierMapModTier = mapTierValue(tier) }, { Prefix = 0, Suffix = 0 }
+	for _, mod in ipairs(mods) do
+		if mod.curse then
+			changes["playerCursedWith" .. mod.curse] = (tier or 16) >= 11 and 15 or 10
+		elseif mod.modelled and used[mod.slot] < 4 then
+			used[mod.slot] = used[mod.slot] + 1
+			changes["Map" .. mod.slot .. used[mod.slot]] = mod.key
+		end
+	end
+	return changes
+end
+
+--- Runs `fn` after a calculation with config `changes`; the map tier list is
+--- read from its control, so it is set there too. PoB applies boss skill
+--- presets as placeholders during the calculation, so it calculates twice.
+local READY_LISTS = { enemyIsBoss = "Pinnacle", multiplierMapModTier = "HIGH", presetBossSkills = "None" }
+
+local function syncLists(values)
+	local controls = build.configTab.varControls or {}
+	for var, default in pairs(READY_LISTS) do
+		if controls[var] then controls[var]:SelByValue(values[var] or default, "val") end
+	end
+end
+
+local function readyRun(original, changes, fn)
+	syncLists(merged(original, changes))
+	return withConfig(original, changes, function()
+		recalc()
+		return fn(build.calcsTab.mainOutput)
+	end)
+end
+
+--- Readiness for build XML: mapping and boss DPS, PoB's boss skills at
+--- pinnacle and uber strength, red map mods one by one (and two recovery
+--- mods together, as juiced maps roll), and an optional copied map.
+function api.readiness(xmlText, mapText)
+	if xmlText ~= loadedXml then load(xmlText) end
+	return inMode("configured", function(original)
+		local cons = conservativeChanges(original)
+		local stats = function(out) return pick(out, READY_KEYS) end
+		local mapping = readyRun(original, merged(cons, { enemyIsBoss = "None" }), stats)
+		local pinnacle = readyRun(original, merged(cons, { enemyIsBoss = "Pinnacle" }), stats)
+		local uber = readyRun(original, merged(cons, { enemyIsBoss = "Uber" }), stats)
+
+		local bossSkills = array({})
+		for _, entry in ipairs(data.bossSkillsList) do
+			local skill = data.bossSkills[entry.val]
+			if skill then
+				local row = { name = entry.val, damageType = skill.DamageType }
+				for _, level in ipairs({ "Pinnacle", "Uber" }) do
+					row[level:lower()] = readyRun(original, merged(cons, { enemyIsBoss = level, presetBossSkills = entry.val }),
+						function(out) return pick(out, { "totalTakenHit", "NumberOfDamagingHits", "Life", "EnergyShield" }) end)
+				end
+				bossSkills[#bossSkills + 1] = row
+			end
+		end
+
+		local mapMods = array({})
+		for _, key in ipairs({ "of Smothering", "of Exposure", "of Stasis", "of Rust", "Savage", "Burning",
+			"Freezing", "Shocking", "Profane" }) do
+			local slot = "Suffix"
+			for _, entry in ipairs(data.mapMods.Prefix) do if entry.val == key then slot = "Prefix" end end
+			mapMods[#mapMods + 1] = { key = key, slot = slot,
+				stats = readyRun(original, merged(cons, { enemyIsBoss = "None", multiplierMapModTier = "HIGH", ["Map" .. slot .. "1"] = key }), stats) }
+		end
+		local juiced = readyRun(original, merged(cons, { enemyIsBoss = "None", multiplierMapModTier = "HIGH",
+			MapSuffix1 = "of Smothering", MapSuffix2 = "of Exposure" }), stats)
+
+		local map = nil
+		if mapText and mapText ~= "" then
+			local tier, mods, unmatched = readMap(mapText)
+			local each = array({})
+			for _, mod in ipairs(mods) do
+				if mod.modelled then
+					each[#each + 1] = { key = mod.key, line = mod.line,
+						stats = readyRun(original, merged(cons, { enemyIsBoss = "None" }, mapChanges({ mod }, tier)), stats) }
+				end
+			end
+			map = { tier = tier, mods = mods, unmatched = unmatched, each = each,
+				all = readyRun(original, merged(cons, { enemyIsBoss = "None" }, mapChanges(mods, tier)), stats),
+				base = mapping }
+		end
+		readyRun(original, {}, function() end)
+		return { mapping = mapping, pinnacle = pinnacle, uber = uber, bossSkills = bossSkills,
+			mapMods = mapMods, juiced = juiced, map = map }
 	end)
 end
 

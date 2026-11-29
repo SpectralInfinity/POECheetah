@@ -1,6 +1,6 @@
 //! Prints PoB's headline stats for a build XML file (a decoded PoB code):
 //! `cargo run --release --example stats -- build.xml [--all | --item item.txt | --analyse | --passives
-//!   | --upgrades [names.txt] | --rare SLOT | --compare target.xml | --calc | --audit | --skills | --mercenary | --trials trials.json | --mods lines.txt] [--mode configured|conservative|boss] [--json out.json]`
+//!   | --upgrades [names.txt] | --rare SLOT | --compare target.xml | --calc | --audit | --skills | --mercenary | --readiness [map.txt] | --trials trials.json | --mods lines.txt] [--mode configured|conservative|boss] [--json out.json]`
 //! `--upgrades` without a file tries every unique PoB knows.
 
 use std::path::PathBuf;
@@ -186,6 +186,35 @@ fn main() {
         for (t, res) in spec["trials"].as_array().into_iter().flatten().zip(r["results"].as_array().into_iter().flatten()) {
             println!("{}: {} unparsed {}", t["label"], show(&res["stats"]), res["unparsed"]);
         }
+        return;
+    }
+    if let Some(i) = args.iter().position(|a| a == "--readiness") {
+        let map = args.get(i + 1).filter(|a| !a.starts_with("--")).map(|f| std::fs::read_to_string(f).expect("read map text"));
+        let t = std::time::Instant::now();
+        let r = engine.readiness(&xml, map.as_deref()).expect("readiness");
+        write_json(&r);
+        let n = |v: &serde_json::Value| v.as_f64().unwrap_or(0.0);
+        for (label, s) in [("mapping", &r["mapping"]), ("pinnacle", &r["pinnacle"]), ("uber", &r["uber"])] {
+            println!("{label}: DPS {:.0} duration {:.2} average hit {:.0} life {:.0} net regen {:.0}", n(&s["CombinedDPS"]),
+                n(&s["Duration"]), n(&s["AverageHit"]), n(&s["Life"]), n(&s["NetLifeRegen"]));
+        }
+        for b in r["bossSkills"].as_array().into_iter().flatten() {
+            println!("{} ({}): pinnacle {:.0} taken, {:.2} hits; uber {:.0} taken, {:.2} hits", b["name"], b["damageType"],
+                n(&b["pinnacle"]["totalTakenHit"]), n(&b["pinnacle"]["NumberOfDamagingHits"]),
+                n(&b["uber"]["totalTakenHit"]), n(&b["uber"]["NumberOfDamagingHits"]));
+        }
+        for m in r["mapMods"].as_array().into_iter().flatten() {
+            println!("map mod {}: net regen {:.0} DPS {:.0} EHP {:.0}", m["key"], n(&m["stats"]["NetLifeRegen"]), n(&m["stats"]["CombinedDPS"]), n(&m["stats"]["TotalEHP"]));
+        }
+        println!("juiced (Smothering + Exposure): net regen {:.0}", n(&r["juiced"]["NetLifeRegen"]));
+        if !r["map"].is_null() {
+            println!("map tier {} mods {} unmatched {}", r["map"]["tier"], r["map"]["mods"], r["map"]["unmatched"]);
+            for m in r["map"]["each"].as_array().into_iter().flatten() {
+                println!("  {}: net regen {:.0} DPS {:.0}", m["key"], n(&m["stats"]["NetLifeRegen"]), n(&m["stats"]["CombinedDPS"]));
+            }
+            println!("  all: net regen {:.0} DPS {:.0}", n(&r["map"]["all"]["NetLifeRegen"]), n(&r["map"]["all"]["CombinedDPS"]));
+        }
+        println!("readiness {:.1}s", t.elapsed().as_secs_f32());
         return;
     }
     if args.iter().any(|a| a == "--mercenary") {

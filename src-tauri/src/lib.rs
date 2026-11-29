@@ -167,6 +167,14 @@ async fn pob_trials(app: tauri::AppHandle, xml: String, mode: Mode, shared: serd
         .map_err(|e| format!("Path of Building stopped: {e}"))?
 }
 
+/// Endgame readiness: maps, PoB's boss skills, red map mods and a copied map (design doc §3.15).
+#[tauri::command]
+async fn pob_readiness(app: tauri::AppHandle, xml: String, map_text: Option<String>) -> Result<Compared, String> {
+    tauri::async_runtime::spawn_blocking(move || engine(&app)?.readiness(&xml, map_text.as_deref()))
+        .await
+        .map_err(|e| format!("Path of Building stopped: {e}"))?
+}
+
 /// Link skill buffs and mercenary lines (3.30 Luminary; PoB has no mercenary actor).
 #[tauri::command]
 async fn pob_mercenary(app: tauri::AppHandle, xml: String) -> Result<Compared, String> {
@@ -347,6 +355,7 @@ pub fn run() {
             pob_mod_sets,
             pob_skills,
             pob_trials,
+            pob_readiness,
             pob_mercenary,
             pob_version,
             market_get,

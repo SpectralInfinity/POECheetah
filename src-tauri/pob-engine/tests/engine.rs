@@ -431,3 +431,65 @@ fn reads_link_skills_and_mercenary_lines() {
     assert!(m["links"].as_array().unwrap().is_empty(), "the fixture has no Link skill");
     assert!(m["nodes"].as_array().unwrap().is_empty());
 }
+
+const MAP: &str = "Item Class: Maps
+Rarity: Rare
+Made-up Hollow
+Cemetery Map
+--------
+Map Tier: 16
+--------
+Item Level: 83
+--------
+Players have 60% less Recovery Rate of Life and Energy Shield
+Monsters reflect 18% of Elemental Damage
+Players are Cursed with Elemental Weakness
+Monsters have 70% increased Area of Effect
+--------
+Travel to this Map by using it in a personal Map Device.
+";
+
+#[test]
+fn checks_readiness_against_bosses_and_a_copied_map_and_leaves_the_build_unchanged() {
+    let Some(dir) = pob_dir() else { return };
+    let engine = Engine::start(&dir).expect("engine starts");
+    let xml = include_str!("fixtures/fireball-witch.xml");
+    let before = engine.load_build(xml).expect("build loads");
+    let r = engine.readiness(xml, Some(MAP)).expect("readiness");
+    let n = |v: &serde_json::Value| v.as_f64().unwrap_or(0.0);
+    assert!(n(&r["mapping"]["CombinedDPS"]) > n(&r["pinnacle"]["CombinedDPS"]), "map monsters aren't bosses");
+    assert!(n(&r["pinnacle"]["CombinedDPS"]) > n(&r["uber"]["CombinedDPS"]));
+    let skills = r["bossSkills"].as_array().unwrap();
+    let slam = skills.iter().find(|s| s["name"] == "Shaper Slam").expect("PoB's Shaper Slam preset");
+    assert!(n(&slam["uber"]["totalTakenHit"]) > n(&slam["pinnacle"]["totalTakenHit"]), "the uber slam hits harder");
+    let profane = r["mapMods"].as_array().unwrap().iter().find(|m| m["key"] == "Profane").unwrap();
+    assert!(n(&profane["stats"]["TotalEHP"]) < n(&r["mapping"]["TotalEHP"]), "extra chaos damage lowers EHP");
+    let map = &r["map"];
+    assert_eq!(map["tier"], 16);
+    let keys: Vec<&str> = map["mods"].as_array().unwrap().iter().map(|m| m["key"].as_str().unwrap()).collect();
+    assert_eq!(keys, ["of Smothering", "Mirrored", "Cursed with Elemental Weakness"]);
+    assert_eq!(map["mods"][1]["modelled"], false, "PoB doesn't calculate reflect");
+    assert_eq!(map["unmatched"], serde_json::json!(["Monsters have 70% increased Area of Effect"]));
+    assert!(n(&map["all"]["FireMaximumHitTaken"]) < n(&r["mapping"]["FireMaximumHitTaken"]), "the curse lowers resistances");
+    assert_eq!(engine.load_build(xml).expect("build loads again").stats, before.stats);
+}
+
+#[test]
+fn raises_enemy_resistance_without_counting_the_builds_curse_twice() {
+    let Some(dir) = pob_dir() else { return };
+    let engine = Engine::start(&dir).expect("engine starts");
+    // The fixture with Flammability on the enemy: its -resistance is part of the enemy's total.
+    let xml = include_str!("fixtures/fireball-witch.xml").replace(
+        "\t\t</SkillSet>",
+        "\t\t\t<Skill enabled=\"true\" mainActiveSkill=\"1\"><Gem nameSpec=\"Flammability\" skillId=\"Flammability\" gemId=\"Metadata/Items/Gems/SkillGemFlammability\" level=\"20\" quality=\"0\" enabled=\"true\"/></Skill>\n\t\t</SkillSet>",
+    );
+    assert!(xml.contains("Flammability"));
+    let shared = serde_json::json!({ "enemyIsBoss": "Pinnacle" });
+    let trials = serde_json::json!([{ "enemyResist": { "Fire": 20 } }, { "lines": ["Nearby Enemies have +20% to Fire Resistance"] }]);
+    let r = engine.trials(&xml, Mode::Configured, &shared, &trials).expect("trials");
+    let dps = |s: &serde_json::Value| s["CombinedDPS"].as_f64().unwrap();
+    let raised = dps(&r["results"][0]["stats"]);
+    let by_line = dps(&r["results"][1]["stats"]);
+    assert!(raised < dps(&r["before"]), "more fire resistance means less damage");
+    assert!((raised / by_line - 1.0).abs() < 0.01, "+20% resistance either way: {raised} vs {by_line}");
+}
