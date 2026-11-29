@@ -351,7 +351,10 @@ type's max hit, flagged when it's the build's lowest. Verdicts: avoid,
 careful, fine, immune, can't calculate. Checked on the owner's builds:
 overcapped resistances make Conductivity and Flammability harmless;
 Gravewalker halves effective HP and makes Righteous Fire burn faster than it
-regenerates; Doomsayer costs a fire build about 30% DPS.
+regenerates; Doomsayer costs a fire build about 30% DPS (corrected
+2026-11-28: 58–67% on the Fireball of Radiation builds; v0.16.0–v0.18.0
+counted the build's own curses and exposure twice when raising the boss's
+resistance, so resistance Fates looked milder than they are).
 
 Session 10 part 3 (built 2026-11-18 as v0.17.0): **mercenaries**. PoB 2.68.1
 still has no mercenary actor (mercenary lines are text only), so the

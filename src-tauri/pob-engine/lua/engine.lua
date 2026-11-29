@@ -1308,6 +1308,14 @@ local TRIAL_KEYS = { "CombinedDPS", "TotalEHP", "Life", "EnergyShield", "Physica
 	"BleedAvoidChance", "PoisonAvoidChance", "ImpaleAvoidChance", "BlindAvoidChance", "BrittleAvoidChance",
 	"ShockAvoidChance", "CurseAvoidChance", "CurseEffectOnSelf" }
 
+--- A number config option as the calculation uses it: the input, else the
+--- placeholder PoB set for it (boss presets set enemy resistances that way).
+local function configNumber(var)
+	local configTab = build.configTab
+	local configSet = configTab.configSets[configTab.activeConfigSetId]
+	return tonumber(configTab.input[var]) or tonumber(configSet and configSet.placeholder[var]) or 0
+end
+
 local function merged(...)
 	local out = {}
 	for _, t in ipairs({ ... }) do
@@ -1325,13 +1333,15 @@ function api.trials(xmlText, mode, shared, trials)
 	return inMode("configured", function(original)
 		local base = merged(modeChanges(original, mode), shared)
 		local before = withConfig(original, base, function(out) return pick(out, TRIAL_KEYS) end)
-		local enemy = build.calcsTab.mainEnv.enemyDB
 		local results = array({})
 		for _, trial in ipairs(trials) do
 			local changes = merged(base, trial.config)
 			for element, add in pairs(trial.enemyResist or {}) do
-				local now = enemy:Sum("BASE", nil, element .. "Resist")
-				changes["enemy" .. element .. "Resist"] = now + add
+				-- Raise the enemy's own resistance (the config value or the boss
+				-- preset's placeholder), not its total: the total already has the
+				-- build's curses and exposure, which PoB would apply a second time.
+				local var = "enemy" .. element .. "Resist"
+				changes[var] = configNumber(var) + add
 			end
 			local lines = trial.lines or {}
 			local unparsed = array({})

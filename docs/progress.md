@@ -372,7 +372,11 @@
   farming guide (the other guide sites are outside this environment's network
   allowlist; PoB 2.68.1 has no Fate data). New engine call `trials`: shared
   config (a map or pinnacle boss) plus per-trial config, modifier lines and a
-  raised enemy resistance (read from PoB's enemy modifiers). PoB applies
+  raised enemy resistance. Fixed in v0.19.0: the raise started from the
+  enemy's total resistance, which already includes the build's curses and
+  exposure, so PoB applied those twice; it now starts from the config value
+  or the boss preset's placeholder (`configNumber`). Doomsayer on the Fireball
+  of Radiation builds: −16% / −34% before, −58% / −67% after. PoB applies
   Withered on the player only with "CanBeWithered", so Conjurer is
   calculated as 90% increased chaos damage taken (15 stacks). On the owner's
   builds and Goratha's: Conductivity, Flammability and Scorch change nothing
