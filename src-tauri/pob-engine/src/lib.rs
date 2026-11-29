@@ -281,6 +281,14 @@ impl Engine {
         self.json("readiness", vec![xml.into(), map_text.unwrap_or("").into()])
     }
 
+    /// Build cleanup (design doc §3.1, §3.9, §3.14 item 8): each allocated
+    /// passive removed with what depends on it, each support gem disabled,
+    /// every skill's facts and costs, reservations, and cross-skill effects
+    /// PoB leaves out of the main skill.
+    pub fn cleanup(&self, xml: &str, mode: Mode) -> Result<serde_json::Value, String> {
+        self.json("cleanup", vec![xml.into(), mode.as_str().into()])
+    }
+
     /// The build with each set of modifier lines added (as PoB custom
     /// modifiers, removed afterwards), with the config in `mode`, and which
     /// lines PoB's parser doesn't understand. For league effects PoB doesn't
@@ -331,6 +339,7 @@ impl Api {
             "skills" => "list the skills",
             "trials" => "try the changes",
             "readiness" => "check endgame readiness",
+            "cleanup" => "check the build for unused parts",
             "mercenary" => "read the link skills",
             _ => "make a trade search",
         };

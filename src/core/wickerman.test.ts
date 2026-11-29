@@ -84,3 +84,38 @@ describe("the Wickerman", () => {
     expect(j.candidate?.drawbacks).toEqual(["Physical max hit 20k → 18k"]);
   });
 });
+
+describe("readBodyPart on real 3.30 copies", () => {
+  // Shaped like the owner's paste (Ctrl+Alt+C): headers in braces, roll ranges, no slot line.
+  const advanced = [
+    "Item Class: Viscera",
+    "Rarity: Normal",
+    "Flesh-fused Lantern",
+    "--------",
+    "Item Level: 81",
+    "--------",
+    "{ Implicit Modifier }",
+    "+11(10-14)% to Fire Damage over Time Multiplier",
+    "--------",
+    "Take this to the Wickerman in a town or hideout to attach it.",
+  ].join("\r\n");
+
+  it("takes the slot from the base and cleans an advanced copy", () => {
+    expect(readBodyPart(advanced)).toEqual({
+      name: "Flesh-fused Lantern",
+      slot: "Arm",
+      tier: "Normal",
+      lines: ["+11% to Fire Damage over Time Multiplier"],
+    });
+  });
+
+  it("reads Lesser and Greater parts by their base", () => {
+    const greater = advanced.replace("Flesh-fused Lantern", "Greater Flesh-fused Lantern").replace("Normal", "Magic");
+    expect(readBodyPart(greater)).toMatchObject({ slot: "Arm", tier: "Greater" });
+  });
+
+  it("still says no to text that isn't a body part", () => {
+    expect(readBodyPart(advanced.replace("Flesh-fused Lantern", "Some Ring").replace(/Take this.*$/, ""))).toBeNull();
+    expect(readBodyPart(advanced.replace("Flesh-fused Lantern", "Not A Base"))).toBeNull();
+  });
+});

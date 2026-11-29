@@ -8,6 +8,7 @@ import type { Mode } from "../core/goals";
 import type { ItemTrial } from "../core/itemCheck";
 import type { PassiveCandidate, PassiveResult } from "../core/passives";
 import type { ReadinessResult } from "../core/readiness";
+import type { CleanupResult } from "../core/cleanup";
 import type { UniqueTrial, UpgradeResult } from "../core/upgrades";
 import type { Stats } from "../core/stats";
 import { isTauri } from "../data/db";
@@ -128,6 +129,12 @@ export async function trials(
 export async function readinessCheck(xml: string, mapText?: string): Promise<ReadinessResult> {
   if (!isTauri()) return previewReadiness(xml, mapText);
   return invoke<ReadinessResult>("pob_readiness", { xml, mapText: mapText || null });
+}
+
+/** Build cleanup (design doc §3.1, §3.9, §3.14 item 8): passives and supports that do nothing, cross-skill effects, skill costs. */
+export async function cleanupCheck(xml: string, mode: Mode): Promise<CleanupResult> {
+  if (!isTauri()) return previewCleanup(xml);
+  return invoke<CleanupResult>("pob_cleanup", { xml, mode });
 }
 
 /** The build in `mode` with each set of modifier lines added (3.30 Wickerman parts), and lines PoB doesn't understand. */
@@ -464,6 +471,51 @@ function previewTrials(xml: string, list: Trial[]) {
       if (t.lines?.some((l) => /less maximum Life/.test(l))) Object.assign(stats, { TotalEHP: (before.TotalEHP ?? 0) * 0.25, FireMaximumHitTaken: 50_000, LifeRegenRecovery: 300 });
       return { stats, unparsed: [] as string[] };
     }),
+  };
+}
+
+/** Sample cleanup shaped like the level 91 Fireball of Radiation test build. */
+function previewCleanup(xml: string): CleanupResult {
+  const dps = previewResult(xml).stats.CombinedDPS ?? 0;
+  const base: Stats = {
+    CombinedDPS: dps, Duration: 1.88, AreaOfEffectRadius: 20, TotalEHP: 30_000, Life: 3400, PhysicalMaximumHitTaken: 8600,
+    FireMaximumHitTaken: 35_000, ColdMaximumHitTaken: 22_700, LightningMaximumHitTaken: 21_600, ChaosMaximumHitTaken: 10_500,
+    NetLifeRegen: 690, ManaUnreserved: 190, ManaRegenRecovery: 48, Dex: 124, ReqDex: 101,
+  };
+  const without = (extra: Stats) => ({ ...base, ...extra });
+  const passive = (id: number, name: string, lines: string[], stats: Stats, masteries: string[] = [], points = 1) => ({
+    id, name, kind: "Notable" as const, lines, dropped: [name], masteries, points, stats,
+  });
+  const fireball = { name: "Fireball of Radiation", dps, Duration: 1.88, LifeCost: 167, ManaCost: 0, ProjectileCount: 5 };
+  return {
+    base,
+    passives: [
+      passive(1, "Endurance", ["+1 to Maximum Endurance Charges"], without({})),
+      passive(2, "Dreamer", ["30% increased Mana Regeneration Rate"], without({ ManaUnreserved: 94, ManaRegenRecovery: 41 }), ["12% increased Mana Reservation Efficiency of Skills"], 2),
+      passive(3, "Potency of Will", ["25% increased Skill Effect Duration"], without({ Duration: 1.25 }), ["10% more Skill Effect Duration"], 2),
+      passive(4, "Expertise", ["+30 to Dexterity"], without({ Dex: 94 })),
+    ],
+    groups: [
+      { index: 1, slot: "Helmet", main: true, gems: [], own: [fireball],
+        skills: [{ name: "Fireball of Radiation", dps, crit: 0, hits: false, hitRate: 1.8, fireOnHit: false, igniteChance: 0, ignites: false, manaCost: 0, lifeCost: 167, manaPerSecond: 0, lifePerSecond: 300 }] },
+      { index: 2, slot: "Gloves", main: false, gems: [], own: [{ name: "Storm Brand", dps: 15_000, LifeCost: 81 }],
+        skills: [{ name: "Storm Brand", dps: 15_000, crit: 7.8, hits: true, hitRate: 2.6, fireOnHit: false, igniteChance: 83, ignites: false, manaCost: 0, lifeCost: 81, manaPerSecond: 0, lifePerSecond: 0 }] },
+      { index: 3, slot: "Body Armour", main: false, gems: [], own: [],
+        skills: [{ name: "Flammability", dps: 0, crit: 0, hits: false, hitRate: 0, fireOnHit: false, igniteChance: 0, ignites: false, manaCost: 25, lifeCost: 0, manaPerSecond: 0, lifePerSecond: 0 }] },
+    ],
+    supports: [
+      { group: 2, slot: "Gloves", name: "Combustion", own: [{ name: "Storm Brand", dps: 15_000, LifeCost: 63 }], mainWithout: base },
+      { group: 1, slot: "Helmet", name: "Lifetap", own: [{ ...fireball, LifeCost: 8, ManaCost: 28 }], mainWithout: base },
+      { group: 1, slot: "Helmet", name: "Greater Multiple Projectiles", own: [{ ...fireball, ProjectileCount: 1, LifeCost: 111 }], mainWithout: base },
+    ],
+    reserved: [{ name: "Summon Skitterbots", mana: 365, life: 0 }, { name: "Purity of Fire", mana: 304, life: 0 }],
+    cross: [
+      { kind: "critRecently", line: "200% increased Spell Damage if you've dealt a Critical Strike in the past 8 seconds", effect: "200% increased Spell Damage",
+        source: { skill: "Storm Brand", crit: 7.8, hitRate: 2.6, uptime: 0.82 }, dps, dpsWith: dps * 1.26 },
+      { kind: "combustion", line: "Nearby Enemies have -10% to Fire Resistance", skill: "Storm Brand", works: false, dps, dpsWith: dps },
+    ],
+    charges: { endurance: false, frenzy: false, power: false },
+    lines: ["+1 to Maximum Endurance Charges"],
   };
 }
 

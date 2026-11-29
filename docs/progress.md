@@ -66,10 +66,16 @@
       Fire margin; thresholds per league as data; map check
       from a copied map. (Built 2026-11-28 as v0.19.0; check once: paste a
       real copied map from the game and see that its mods are read.)
-- [ ] 13. Dead passives and respec plan (design doc §3.1) and dead supports
+- [x] 13. Dead passives and respec plan (design doc §3.1) and dead supports
       (§3.9): allocated points and support gems that change nothing, why,
-      and what to use instead; mana reservation check for every skill
-      (§3.14 item 8).
+      and what to use instead; cross-skill effects PoB doesn't count
+      (Shade of Solaris from another skill's crit, Combustion's −fire
+      resistance; §3.9); mana reservation check for every skill (§3.14
+      item 8) (Built 2026-11-29 as v0.20.0, "Build cleanup" panel;
+      check once on your build in the app.)
+- [ ] 14. Atlas tree advisor (design doc §3.16): 3.30 Atlas plans by goal
+      and stage as sourced data, matched to the build, measured with the
+      run tracker.
 
 ## Session notes
 
@@ -401,6 +407,19 @@
   group pinned): Reliquarian DPS 5.36M → 5.52M, chaos max hit 18,358 → 9,662
   with chaos resistance capped (cause not found yet); Luminary effective HP
   366,940 → 412,356, physical max hit 14,339 → 16,038; Goratha's unchanged.
+- **13 (build cleanup):** engine `cleanup` runs with the build's own PoB
+  settings: in conservative mode, charges and buffs the build really has
+  (endurance charges, Lifetap's buff) are off and their passives and gems
+  looked dead. Passive removal uses PoB's `node.depends` with the misc
+  calculator; supports are measured on every skill of their group (speed,
+  projectiles, area, duration and costs, not only damage), else Lifetap,
+  Greater Multiple Projectiles and Faster Attacks looked dead. The panel's
+  React key had to be unique (it clashed with Compare's and rendered four
+  times). Also in this version: real 3.30 body part copies read (slot from
+  PoB's 164 body part bases, advanced copies cleaned); poe.ninja's ladder
+  is no longer readable by other apps (data behind its own login since
+  3.30; its docs reportedly say not for third-party use), so the meta
+  comparison says so.
 - **12 (endgame readiness):** engine `readiness` uses PoB's own boss skill
   presets (`Data/BossSkills.lua`) and map mods (`Data/ModMap.lua`). Two
   PoB quirks: the boss and map-tier dropdowns are read from their controls

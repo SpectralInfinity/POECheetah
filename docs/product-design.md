@@ -105,17 +105,23 @@ only explains them; it never invents them.
   advisor only ranks adding points, so it misses points that do nothing.
   1. For each allocated notable, keystone and small node that is a leaf
      (removing it disconnects nothing), remove it with PoB's `removeNodes`
-     and record the DPS, EHP, life, max-hit, skill cost (life and mana)
-     and mana unreserved / mana sustain change. Under 0.5% on all of them =
-     **dead**. A notable that is the only one next to an allocated mastery
+     and record the boss DPS, **mapping damage per cast** (DPS × debuff
+     duration, §3.15 item 2), EHP, life, max-hit, skill cost (life and
+     mana) and mana unreserved / mana sustain change. Under 0.5% on all of
+     them = **dead**. A node that only changes mapping damage per cast
+     (duration for a non-stacking burn) is a **mapping choice**, not dead:
+     show what it gives per cast against what the freed points would give
+     for bosses, and let the player's goal decide. A notable that is the only one next to an allocated mastery
      also turns that mastery off: say so and count the mastery's change
      (e.g. Dreamer holds "12% increased Mana Reservation Efficiency"). Travel nodes that only lead to dead nodes are dead too
      (free the whole branch).
   2. Say why when it can be told from the build: mana cost nodes when
      the skills that use them cost life (Lifetap moves the base cost to life
      before cost modifiers, so mana cost efficiency no longer applies to
-     them), as long as the skills still paid in mana stay sustainable; charge nodes when the config doesn't use that charge; duration
-     nodes that don't change DPS.
+     them), as long as the skills still paid in mana stay sustainable; charge
+     nodes when nothing in the build generates that charge (look for a
+     generator, e.g. Enduring Composure, Enduring Cry, Aggressive Bastion,
+     before calling the config's "off" the truth).
   3. Keep nodes that meet an attribute or other requirement: dropping
      them would leave gear or gems unusable (check `Req*` against the
      attribute after removal), and say so ("keeps dexterity at 101").
@@ -123,9 +129,12 @@ only explains them; it never invents them.
      candidates for the chosen goal (Damage / Defence / Balanced), with the
      total change before → after and the regret points to refund.
   Test build (2026-11-28): a level 91 Fireball of Radiation Reliquarian
-  where Dreamer, Dynamo, Endurance and Potency of Will each cost 0 DPS,
-  0 EHP and 0 life cost (Lifetap on the damage skills, endurance charges
-  off), but dropping Dreamer and Dynamo also turns off their mana
+  where Dreamer, Dynamo and Endurance each cost 0 DPS, 0 EHP and 0 life
+  cost (Lifetap on the damage skills, no endurance charge generator).
+  Potency of Will's cluster (with two Skill Duration nodes and the Duration
+  mastery) is a mapping choice: 0 boss DPS, but the burn lasts 1.88 s
+  instead of 1.25 s (+50% damage per cast on Goratha's build, corrected
+  2026-11-29). Dropping Dreamer and Dynamo also turns off their mana
   masteries: mana unreserved 190 → 81 for Flammability, Flame Dash and
   Shield Charge, which still cost mana; Expertise is kept
   for the dexterity requirement, and the points buy Acrimony (+7.5% DPS)
@@ -418,6 +427,68 @@ Note (2026-11-28): the app's "boss" mode uses PoB's **Uber** Pinnacle Boss
 preset (`modeChanges` in `engine.lua`), not Guardian/Pinnacle. Boss DPS
 quoted from it is uber DPS; §3.15 shows pinnacle and uber separately.
 
+**Cross-skill effects PoB doesn't count (added 2026-11-29, owner's
+request).** PoB calculates the main skill on its own, so a bonus one skill
+earns for another is missing from every number the app shows. Detect the
+pattern in the build, add the effect to the main skill as modifier lines
+(`withLines`), and show it as "Cheetah adds" next to PoB's figure, with how
+it was worked out.
+1. **"If you've dealt a Critical Strike in the past 8 seconds"** (3.30
+   Reliquarian's Shade of Solaris: 200% increased spell damage; critical
+   strikes deal no damage). PoB sets that condition only for a skill with
+   its own crit chance, so a skill that never hits (Fireball of Radiation)
+   never gets it. When another enabled skill can crit (Storm Brand), take
+   its crit chance and hits per second from PoB and the chance of at least
+   one crit in 8 seconds, `1 − (1 − crit)^(hits/s × 8)`, and add the bonus
+   scaled by that uptime. Measured: Fireball of Radiation +20–28% at full
+   uptime; Storm Brand 7.8% crit (82% uptime), 22% with Increased Critical
+   Strikes (99%).
+2. **Combustion's −10% fire resistance on ignited enemies.** PoB applies it
+   only to the supported skill. When the supported skill can ignite (fire
+   damage on its hits from a plain or "to Spells" flat fire mod, an ignite
+   chance; under Shade of Solaris only non-crits ignite), add "Nearby
+   Enemies have −10% to Fire Resistance" for the main skill. Measured:
+   +8–9% for Fireball of Radiation on three builds. When it can't ignite
+   (only "to Attacks" flat fire), say why it does nothing (§3.9 dead
+   supports).
+3. Same approach for other effects one skill gives another, as they're
+   found (e.g. exposure or shock from a skill that isn't the main one);
+   keep a list with the PoB behaviour that makes each necessary.
+Test builds (2026-11-29): Goratha's live build (ring "Adds 10 to 16 Fire
+Damage", so Combustion works), the level 97 Reliquarian (Storm Brand with
+Increased Critical Strikes and Combustion, wand "Adds Fire Damage to
+Spells"), and the level 91 build (only "to Attacks" flat fire: Combustion
+dead, Shade of Solaris at 82% uptime).
+
+**Built 2026-11-29 as v0.20.0 ("Build cleanup" panel): dead passives (§3.1),
+dead supports and cross-skill effects (this section), mana for every skill
+(§3.14 item 8).** Engine `cleanup(xml, mode)`, run with the build's own
+settings (conservative mode switches off charges and buffs like Lifetap's
+the build really has, and calls their passives dead): each allocated
+notable, keystone and small node removed together with PoB's `depends`
+(what drops with it, masteries included) using the misc calculator; each
+skill of each group as the main skill (damage, crit, hit rate, fire on
+hit, ignite, costs; speed, projectiles, area, duration); each support
+disabled and measured on its own group's skills and the main skill; mana
+and life each skill reserves (`skillData.ManaReservedBase`); "if you've
+dealt a Critical Strike in the past 8 seconds" lines with the best
+critting skill's uptime; Combustion on a non-main skill that ignites
+(−10% fire resistance as a line). `src/core/cleanup.ts` sorts passives
+into does nothing / only mana / mapping choice / keep (attribute
+requirement, a reservation that would switch an aura off), names a charge
+node with no generator, explains supports (what they do, or why not, e.g.
+Combustion on a skill with no fire damage), adds cross-skill effects as
+"Cheetah adds", and lists every skill's cost and payer. About 7 s.
+Measured: the level 91 build: Endurance, a max fire resistance and a
+strength node dead; Dreamer, Dynamo, Sovereignty mana only; Potency of
+Will +30% per cast; Expertise kept; Combustion dead and costs more; Shade
+of Solaris +21% at 82% uptime. Goratha's: Lifetap +19% damage on every
+group; Sovereignty keeps an aura on; Shade +26% (93%). Level 97: Enlighten
+frees 52 mana; Shade +12%, Combustion +8%. Not done: travel nodes leading
+only to a dead notable aren't freed with it (only what PoB's `depends`
+drops); the respec plan points to the passive advisor instead of choosing
+the new nodes itself.
+
 **Two scores for support ranking (added 2026-11-28).** For a
 non-stacking damage-over-time skill, rank each support swap by boss DPS and
 by mapping damage per cast (DPS × duration, §3.15 item 2): Swift Affliction
@@ -639,6 +710,27 @@ Not done: T17-only map mods and league mechanics (Ultimatum, Sanctum,
 Ritual) aren't in PoB, so a copied T17 map lists those as "PoB doesn't know
 this mod"; no max-hit threshold for maps (shown through map mods instead);
 content fit by mechanic (monsters come to you vs chasing) is not scored.
+
+### 3.16 Atlas tree advisor (added 2026-11-29, owner's request)
+
+3.30 rebuilt the Atlas passive tree (150 points, grown out from the centre;
+scarab effects moved into it as notables; Heist, Delve and Vaal side-area
+nodes gone). Path of Building doesn't model the Atlas, so this is curated
+advice matched to the build, not a calculation.
+1. **Plans by goal and stage**, kept as data with source and date (like
+   §3.15's thresholds): progression (finish the Atlas, voidstones, reach
+   T16), farming for gear, farming for currency, and the league's
+   challenges; "which nodes first" at about 20, 60 and 150 points.
+2. **Matched to the build**: the readiness verdicts (§3.15) and the
+   content fit (monsters come to you vs chasing: a Righteous Fire build
+   suits Ultimatum, Ritual, Breach; timed content less), and map mods the
+   build can't run (e.g. no regeneration for Righteous Fire).
+3. **Measured**: currency per hour per strategy from the run tracker (§3.4)
+   and earnings (§3.5), to say whether a plan pays on the player's own runs.
+Research first (don't trust memory): whether GGG publishes the 3.30 Atlas
+tree data; how to read the player's tree (a planner link pasted, since the
+game client can't be read, §4); which guides publish 3.30 Atlas strategies
+(Maxroll is reachable from the cloud environment).
 
 ### 3.10 Patch impact (added 2026-10-10; built 2026-11-18 as v0.18.0)
 
@@ -997,7 +1089,8 @@ One session = one row. Each ends with a pushed build you can install from CI.
 | 7d | Minion builds (built 2026-11-02) (spectres, golems, Animate Guardian…): PoB puts their damage in the minion's output (`output.Minion`), so every advisor sees DPS 0 and ranks by effective HP only (found 2026-11-02 on a level 100 spectre Necromancer from the ladder) | A spectre build's passives, items, item check, comparison and audit are ranked by its minions' DPS |
 | 11 | Next, once Path of Building's 3.30 update is out: update PoB (`src-tauri/pob-version.txt`), then build tiers and the main skill (§3.14): tier picker, progression table, compare by tier, main skill picker, Full DPS, Righteous Fire margin warning, mana check (built 2026-11-18 as v0.15.0) | The streamer test build shows all five tiers with its real Fireball of Radiation; your builds pick a tier and a main skill; an auto-cast main skill is ranked by its own DPS; the test build's audit shows its Righteous Fire margin and which map mods would make it burn faster than it regenerates |
 | 12 | Endgame readiness check (§3.15, built 2026-11-28 as v0.19.0): a verdict per content from boss DPS, mapping damage per cast (DPS × debuff duration), max hits and self-damage margin; thresholds per league as data; map check from a copied map | Goratha's live build reads T16 ready, pinnacle slow, uber not ready, each with its deciding numbers; copying a "cannot regenerate" map says skip for a Righteous Fire build |
-| 13 | Dead passives and respec plan (§3.1), dead supports (§3.9) and the mana reservation check for every skill (§3.14 item 8): allocated points and support gems that change nothing, why, and what to use instead; every skill castable with the mana left | The level 91 test build lists Dreamer, Dynamo, Endurance and Potency of Will as dead (with the masteries Dreamer and Dynamo hold), keeps Expertise for dexterity, its respec plan matches the hand-made one (Acrimony, shield block cluster), and Combustion with Storm Brand is dead with Pact of Beidat suggested for the socket; Goratha's live build shows every skill paid in life and says a new Pact must go in a Lifetap group |
+| 13 | Dead passives and respec plan (§3.1), dead supports and cross-skill effects PoB doesn't count (§3.9), and the mana reservation check for every skill (§3.14 item 8) (built 2026-11-29 as v0.20.0): allocated points and support gems that change nothing, why, and what to use instead; every skill castable with the mana left | The level 91 test build lists Dreamer, Dynamo, Endurance and Potency of Will as dead (with the masteries Dreamer and Dynamo hold), keeps Expertise for dexterity, its respec plan matches the hand-made one (Acrimony, shield block cluster), and Combustion with Storm Brand is dead with Pact of Beidat suggested for the socket; Goratha's live build shows every skill paid in life and says a new Pact must go in a Lifetap group |
+| 14 | Atlas tree advisor (§3.16): plans by goal and stage (progression, gear, currency, challenges) as sourced data, matched to the build's readiness and content fit, measured with the run tracker | For the owner's Righteous Fire build: a progression plan for the first 20 / 60 / 150 points and a farming plan that favours content where monsters come to you, each with its source and date |
 | later | Patch impact (§3.10, built 2026-11-18 as v0.18.0); Foulborn uniques (§3.12); PoE2 via PoB's PoE2 version; Claude explanations | — |
 
 ## 8. Open questions

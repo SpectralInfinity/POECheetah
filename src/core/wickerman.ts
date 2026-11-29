@@ -2,6 +2,7 @@ import { change } from "./analysis";
 import { avoidsDrawbacks, goalGain, type Goal } from "./goals";
 import { drawbacks } from "./passives";
 import type { Stats } from "./stats";
+import { BODY_PART_BASES } from "./wickermanBases";
 
 // 3.30's Wickerman (design doc §3.13): four slots for body parts (head,
 // torso, arm, leg) dropped by bosses, each a permanent effect while
@@ -22,40 +23,56 @@ export interface BodyPart {
 
 const SEPARATOR = /^-{8,}$/;
 
+/** A copied line as a plain modifier: advanced copies (Ctrl+Alt+C) add roll ranges and tags. */
+function cleanLine(raw: string): string {
+  return raw
+    .trim()
+    .replace(/\(-?[\d.]+-[\d.]+\)/g, "")
+    .replace(/\s*\((implicit|crafted|enchant|fractured|scourge)\)$/i, "")
+    .trim();
+}
+
+/** A body part's slot from its base name (PoB's list), with or without "Lesser "/"Greater ". */
+function slotOfBase(line: string): BodySlot | null {
+  return BODY_PART_BASES[line] ?? BODY_PART_BASES[line.replace(/^(Lesser|Greater) /, "")] ?? null;
+}
+
+const SLOT_WORDS: Record<string, BodySlot> = { head: "Head", torso: "Torso", body: "Torso", arm: "Arm", leg: "Leg" };
+
 /**
- * Reads a body part copied in game (Ctrl+C). The layout is assumed from
- * the keynote's tooltip (name, slot, modifiers, "Take this to the
- * Wickerman…"): checked on a real copy at launch. Null when the text isn't one.
+ * Reads a body part copied in game (Ctrl+C or Ctrl+Alt+C). The slot comes
+ * from its base (Path of Building's list of 3.30 body parts), else a slot
+ * word in "Item Class:", else a line that is just the slot. Null when the
+ * text isn't a body part.
  */
 export function readBodyPart(text: string): BodyPart | null {
   if (!/wickerman/i.test(text)) return null;
   const sections: string[][] = [[]];
+  let itemClass = "";
   for (const raw of text.replace(/\r\n?/g, "\n").split("\n")) {
-    const line = raw.trim();
+    const line = cleanLine(raw);
     if (SEPARATOR.test(line)) sections.push([]);
-    else if (line) sections[sections.length - 1].push(line);
+    else if (/^Item Class:/i.test(line)) itemClass = line;
+    else if (line && !/^\{.*\}$/.test(line)) sections[sections.length - 1].push(line);
   }
-  const head = sections[0].filter((l) => !/^(Item Class|Rarity):/i.test(l));
+  const head = sections[0].filter((l) => !/^Rarity:/i.test(l));
   const name = head[0];
   if (!name) return null;
   let slot: BodySlot | null = null;
-  let slotSection = -1;
-  sections.forEach((sec, i) => {
-    for (const l of sec) {
-      const m = BODY_SLOTS.find((s) => s.toLowerCase() === l.toLowerCase());
-      if (m && slot === null) {
-        slot = m;
-        slotSection = i;
-      }
-    }
-  });
+  for (const l of head) slot ??= slotOfBase(l);
+  if (!slot) {
+    const word = Object.keys(SLOT_WORDS).find((w) => new RegExp(`\\b${w}\\b`, "i").test(itemClass));
+    if (word) slot = SLOT_WORDS[word];
+  }
+  for (const l of sections.flat()) slot ??= BODY_SLOTS.find((s) => s.toLowerCase() === l.toLowerCase()) ?? null;
   if (!slot) return null;
   const isMeta = (l: string) =>
-    /wickerman/i.test(l) || /^(Item Level|Requires|Requirements|Level):?/i.test(l) || l === name || l === slot || /^Corrupted$/i.test(l);
-  // The modifiers: the slot's own section after the slot line, else the next section.
-  const own = sections[slotSection].slice(sections[slotSection].indexOf(slot) + 1).filter((l) => !isMeta(l));
-  const next = (sections[slotSection + 1] ?? []).filter((l) => !isMeta(l));
-  const lines = own.length ? own : next;
+    /wickerman/i.test(l) ||
+    /^(Item Level|Requires|Requirements|Level|Note|Quality|Stack Size):?/i.test(l) ||
+    /^(Corrupted|Unidentified|Mirrored)$/i.test(l) ||
+    l.length < 3 ||
+    BODY_SLOTS.some((s) => s.toLowerCase() === l.toLowerCase());
+  const lines = sections.slice(1).flat().filter((l) => !isMeta(l));
   const tier = /^Lesser /.test(name) ? "Lesser" : /^Greater /.test(name) ? "Greater" : "Normal";
   return { name, slot, tier, lines };
 }
