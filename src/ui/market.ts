@@ -121,7 +121,12 @@ const DICTIONARIES = ["item", "keypassive", "gem", "anointed"];
 /** poe.ninja's ladder for characters using `skill` (with `ascendancy` when any do), and the names it needs. */
 export async function loadLadder(league: string, ascendancy: string, skill: string): Promise<Ladder> {
   if (!isTauri()) return previewLadder(ascendancy, skill);
-  const ladder = ladderFor(await getJson(NINJA_LEAGUES_URL), league);
+  const index = await getJson(NINJA_LEAGUES_URL);
+  if (!(index as { snapshotVersions?: unknown })?.snapshotVersions)
+    throw new Error(
+      "poe.ninja no longer lets other apps read its ladders (since 3.30 its build data needs a login, and it says those pages aren't for third-party use). To compare with a ladder character, open them on poe.ninja, copy their Path of Building code, and paste it into Compare.",
+    );
+  const ladder = ladderFor(index, league);
   if (!ladder) throw new Error(`poe.ninja has no ladder for ${league}.`);
   let filter: Ladder["filter"] = { ascendancy, skill };
   let search = parseLadderSearch(await getBytes(ladderSearchUrl(ladder, filter)));
