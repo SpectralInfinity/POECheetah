@@ -72,6 +72,9 @@
       (Shade of Solaris from another skill's crit, Combustion's −fire
       resistance; §3.9); mana reservation check for every skill (§3.14
       item 8).
+- [ ] 14. Atlas tree advisor (design doc §3.16): 3.30 Atlas plans by goal
+      and stage as sourced data, matched to the build, measured with the
+      run tracker.
 
 ## Session notes
 
