@@ -493,3 +493,27 @@ fn raises_enemy_resistance_without_counting_the_builds_curse_twice() {
     assert!(raised < dps(&r["before"]), "more fire resistance means less damage");
     assert!((raised / by_line - 1.0).abs() < 0.01, "+20% resistance either way: {raised} vs {by_line}");
 }
+
+#[test]
+fn cleans_up_passives_supports_and_costs_and_leaves_the_build_unchanged() {
+    let Some(dir) = pob_dir() else { return };
+    let engine = Engine::start(&dir).expect("engine starts");
+    let xml = include_str!("fixtures/fireball-witch.xml").replace(
+        "level=\"20\" quality=\"20\" enabled=\"true\"/>\n",
+        "level=\"20\" quality=\"20\" enabled=\"true\"/>\n\t\t\t\t<Gem nameSpec=\"Efficacy\" skillId=\"SupportEfficacy\" gemId=\"Metadata/Items/Gems/SupportGemEfficacy\" level=\"20\" quality=\"0\" enabled=\"true\"/>\n",
+    );
+    assert!(xml.contains("Efficacy"));
+    let before = engine.load_build(&xml).expect("build loads");
+    let r = engine.cleanup(&xml, Mode::Conservative).expect("cleanup");
+    let n = |v: &serde_json::Value| v.as_f64().unwrap_or(0.0);
+    let groups = r["groups"].as_array().unwrap();
+    let fireball = groups.iter().find(|g| g["skills"][0]["name"] == "Fireball").expect("the Fireball group");
+    assert!(n(&fireball["own"][0]["dps"]) > 0.0);
+    let efficacy = r["supports"].as_array().unwrap().iter().find(|s| s["name"] == "Efficacy").expect("Efficacy measured");
+    assert!(n(&efficacy["own"][0]["dps"]) < n(&fireball["own"][0]["dps"]), "Efficacy adds damage");
+    for p in r["passives"].as_array().unwrap() {
+        assert!(p["points"].as_u64().unwrap() >= 1 && p["stats"].is_object());
+    }
+    assert!(r["reserved"].is_array() && r["cross"].is_array());
+    assert_eq!(engine.load_build(&xml).expect("build loads again").stats, before.stats);
+}

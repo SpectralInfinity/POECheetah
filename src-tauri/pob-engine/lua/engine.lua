@@ -1528,4 +1528,214 @@ function api.readiness(xmlText, mapText)
 	end)
 end
 
+
+-- Build cleanup (design doc §3.1 dead passives, §3.9 dead supports and
+-- cross-skill effects, §3.14 item 8 mana for every skill).
+
+local CLEAN_KEYS = { "CombinedDPS", "Duration", "AreaOfEffectRadius", "TotalEHP", "Life", "EnergyShield", "PhysicalMaximumHitTaken",
+	"FireMaximumHitTaken", "ColdMaximumHitTaken", "LightningMaximumHitTaken", "ChaosMaximumHitTaken",
+	"NetLifeRegen", "LifeRegenRecovery", "TotalBuildDegen", "Mana", "ManaUnreserved", "ManaRegenRecovery",
+	"LifeCost", "ManaCost", "LifePerSecondCost", "ManaPerSecondCost", "Str", "Dex", "Int", "ReqStr", "ReqDex", "ReqInt" }
+
+--- Lines on equipped items (implicit, explicit, enchant) and allocated passives.
+local function buildLines()
+	local lines = array({})
+	for _, slot in pairs(build.itemsTab.slots) do
+		local item = slot.selItemId and slot.selItemId ~= 0 and not slot.inactive and build.itemsTab.items[slot.selItemId]
+		if item and not (slot.slotName or ""):match("Swap") then
+			for _, list in ipairs({ item.implicitModLines or {}, item.explicitModLines or {}, item.enchantModLines or {} }) do
+				for _, mod in ipairs(list) do lines[#lines + 1] = mod.line end
+			end
+		end
+	end
+	for _, node in pairs(build.spec.allocNodes) do
+		for _, line in ipairs(node.sd or {}) do lines[#lines + 1] = line end
+	end
+	return lines
+end
+
+--- Each skill in each enabled group, calculated as the main skill: damage, how
+--- it hits, crits and ignites, and what it costs; then restores the main skill.
+local function skillFacts()
+	local saved = build.mainSocketGroup
+	local groups = array({})
+	for i, group in ipairs(build.skillsTab.socketGroupList) do
+		if group.enabled ~= false and group.displaySkillList and #group.displaySkillList > 0 then
+			local savedActive = group.mainActiveSkill
+			build.mainSocketGroup = i
+			local skills = array({})
+			for j = 1, #group.displaySkillList do
+				group.mainActiveSkill = j
+				recalc()
+				local o = build.calcsTab.mainOutput
+				local info = skillInfo()
+				skills[#skills + 1] = { name = info.name or "", dps = dpsOf(o), crit = o.CritChance or 0,
+					hits = (o.TotalDPS or 0) > 0 or (o.AverageHit or 0) > 0, hitRate = o.HitSpeed or o.Speed or 0,
+					fireOnHit = (o.FireMinBase or 0) + (o.FireMaxBase or 0) > 0, igniteChance = o.IgniteChance or 0,
+					ignites = (o.IgniteDPS or 0) > 0, manaCost = o.ManaCost or 0, lifeCost = o.LifeCost or 0,
+					manaPerSecond = o.ManaPerSecondCost or 0, lifePerSecond = o.LifePerSecondCost or 0 }
+			end
+			group.mainActiveSkill = savedActive
+			local gems = array({})
+			for _, gem in ipairs(group.gemList or {}) do
+				gems[#gems + 1] = { name = supportName(gem), support = gem.gemData and gem.gemData.grantedEffect
+					and gem.gemData.grantedEffect.support or false, enabled = gem.enabled ~= false }
+			end
+			groups[#groups + 1] = { index = i, slot = group.slot or "", gems = gems, skills = skills, main = i == saved }
+		end
+	end
+	build.mainSocketGroup = saved
+	recalc()
+	return groups
+end
+
+local OWN_KEYS = { "Speed", "ProjectileCount", "AreaOfEffectRadius", "Duration", "ManaCost", "LifeCost" }
+
+--- Each active skill of a group as the main skill: its DPS and the stats a
+--- support can change besides damage (speed, projectiles, area, duration,
+--- cost). Leaves the group's main skill as it was.
+function ownFacts(group, index)
+	local savedActive = group.mainActiveSkill
+	build.mainSocketGroup = index
+	local list = array({})
+	for j = 1, #(group.displaySkillList or {}) do
+		group.mainActiveSkill = j
+		recalc()
+		local o = build.calcsTab.mainOutput
+		local facts = pick(o, OWN_KEYS)
+		facts.dps = dpsOf(o)
+		facts.name = skillInfo().name or ""
+		list[#list + 1] = facts
+	end
+	group.mainActiveSkill = savedActive
+	return list
+end
+
+--- Mana and life each skill reserves (after the last calculation).
+local function reservations()
+	local list = array({})
+	for _, skill in ipairs(build.calcsTab.mainEnv.player.activeSkillList or {}) do
+		local data = skill.skillData or {}
+		local mana, life = data.ManaReservedBase or 0, data.LifeReservedBase or 0
+		if mana > 0 or life > 0 then
+			list[#list + 1] = { name = skill.activeEffect.grantedEffect.name, mana = mana, life = life }
+		end
+	end
+	return list
+end
+
+--- Cleanup checks for build XML in `mode` (default conservative).
+function api.cleanup(xmlText, mode)
+	if xmlText ~= loadedXml then load(xmlText) end
+	return inMode(mode or "conservative", function(original)
+		recalc()
+		local base = pick(build.calcsTab.mainOutput, CLEAN_KEYS)
+
+		-- Passives: each allocated notable, keystone and small node with the
+		-- nodes that would drop with it (PoB's `depends`), removed together.
+		local calcFunc = build.calcsTab:GetMiscCalculator()
+		local passives = array({})
+		for _, node in pairs(build.spec.allocNodes) do
+			local kind = node.type
+			if (kind == "Notable" or kind == "Keystone" or kind == "Normal") and not node.ascendancyName
+				and not node.isJewelSocket and node.depends and #node.depends <= 8 then
+				local remove, dropped, masteries = {}, array({}), array({})
+				for _, dep in ipairs(node.depends) do
+					if dep.type == "Socket" or dep.isJewelSocket then remove = nil break end
+					remove[dep] = true
+					dropped[#dropped + 1] = dep.dn or dep.name or ""
+					if dep.type == "Mastery" then
+						for _, line in ipairs(dep.sd or {}) do masteries[#masteries + 1] = line end
+					end
+				end
+				if remove then
+					local ok, out = pcall(calcFunc, { removeNodes = remove })
+					if ok then
+						passives[#passives + 1] = { id = node.id, name = node.dn or node.name or "", kind = kind,
+							lines = nodeLines(node), dropped = dropped, masteries = masteries, points = #dropped,
+							stats = pick(out, CLEAN_KEYS) }
+					end
+				end
+			end
+		end
+
+		-- Skills: facts per skill, then each support gem disabled in turn,
+		-- measured on its own skill and on the main skill.
+		local groups = skillFacts()
+		local supports = array({})
+		local saved = build.mainSocketGroup
+		for _, g in ipairs(groups) do
+			g.own = ownFacts(build.skillsTab.socketGroupList[g.index], g.index)
+		end
+		build.mainSocketGroup = saved
+		recalc()
+		for _, g in ipairs(groups) do
+			local group = build.skillsTab.socketGroupList[g.index]
+			for _, gem in ipairs(group.gemList or {}) do
+				if gem.enabled ~= false and gem.gemData and gem.gemData.grantedEffect and gem.gemData.grantedEffect.support then
+					gem.enabled = false
+					local ok, own, mainWithout = pcall(function()
+						local o = ownFacts(group, g.index)
+						build.mainSocketGroup = saved
+						recalc()
+						return o, pick(build.calcsTab.mainOutput, CLEAN_KEYS)
+					end)
+					gem.enabled = true
+					if ok then
+						supports[#supports + 1] = { group = g.index, slot = g.slot, name = supportName(gem),
+							own = own, mainWithout = mainWithout }
+					end
+				end
+			end
+		end
+		build.mainSocketGroup = saved
+		recalc()
+		local reserved = reservations()
+
+		-- Cross-skill effects PoB leaves out of the main skill.
+		local cross = array({})
+		local main
+		for _, g in ipairs(groups) do if g.main then main = g end end
+		local mainSkill = main and main.skills[1]
+		local lines = buildLines()
+		if mainSkill and mainSkill.crit == 0 then
+			for _, line in ipairs(lines) do
+				local effect = line:match("^(.+) if you've dealt a Critical Strike in the past 8 seconds$")
+				if effect and parsesAsMod(effect) then
+					local best
+					for _, g in ipairs(groups) do
+						for _, sk in ipairs(g.skills) do
+							if not g.main and sk.hits and sk.crit > 0 and sk.hitRate > 0 then
+								local uptime = 1 - (1 - sk.crit / 100) ^ (sk.hitRate * 8)
+								if not best or uptime > best.uptime then best = { skill = sk.name, crit = sk.crit, hitRate = sk.hitRate, uptime = uptime } end
+							end
+						end
+					end
+					local full = withLines({ effect }, function(o) return dpsOf(o) end)
+					cross[#cross + 1] = { kind = "critRecently", line = line, effect = effect, source = best,
+						dpsWith = full, dps = base.CombinedDPS or 0 }
+				end
+			end
+		end
+		for _, g in ipairs(groups) do
+			if not g.main and not g.slot:match("Swap") then
+				for _, gem in ipairs(g.gems) do
+					if gem.enabled and gem.name == "Combustion" then
+						local sk = g.skills[1]
+						local works = sk and sk.hits and (sk.ignites or (sk.fireOnHit and sk.igniteChance > 0)) or false
+						local line = "Nearby Enemies have -10% to Fire Resistance"
+						cross[#cross + 1] = { kind = "combustion", skill = sk and sk.name or "", works = works,
+							line = line, dps = base.CombinedDPS or 0,
+							dpsWith = works and withLines({ line }, function(o) return dpsOf(o) end) or (base.CombinedDPS or 0) }
+					end
+				end
+			end
+		end
+		withConfig(original, modeChanges(original, mode or "conservative"), function() end)
+		return { base = base, passives = passives, groups = groups, supports = supports, reserved = reserved,
+			cross = cross, charges = { endurance = original.useEnduranceCharges == true, frenzy = original.useFrenzyCharges == true,
+			power = original.usePowerCharges == true }, lines = lines }
+	end)
+end
+
 return api

@@ -188,6 +188,17 @@ fn main() {
         }
         return;
     }
+    if args.iter().any(|a| a == "--cleanup") {
+        let t = std::time::Instant::now();
+        let r = engine.cleanup(&xml, mode).expect("cleanup");
+        write_json(&r);
+        let n = |v: &serde_json::Value| v.as_f64().unwrap_or(0.0);
+        println!("passives {} supports {} groups {} reserved {} cross {}", r["passives"].as_array().map_or(0, |a| a.len()),
+            r["supports"].as_array().map_or(0, |a| a.len()), r["groups"].as_array().map_or(0, |a| a.len()), r["reserved"], r["cross"]);
+        let _ = n;
+        println!("cleanup {:.1}s", t.elapsed().as_secs_f32());
+        return;
+    }
     if let Some(i) = args.iter().position(|a| a == "--readiness") {
         let map = args.get(i + 1).filter(|a| !a.starts_with("--")).map(|f| std::fs::read_to_string(f).expect("read map text"));
         let t = std::time::Instant::now();

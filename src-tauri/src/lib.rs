@@ -175,6 +175,14 @@ async fn pob_readiness(app: tauri::AppHandle, xml: String, map_text: Option<Stri
         .map_err(|e| format!("Path of Building stopped: {e}"))?
 }
 
+/// Build cleanup: dead passives and supports, cross-skill effects, every skill's cost (design doc §3.1, §3.9, §3.14).
+#[tauri::command]
+async fn pob_cleanup(app: tauri::AppHandle, xml: String, mode: Mode) -> Result<Compared, String> {
+    tauri::async_runtime::spawn_blocking(move || engine(&app)?.cleanup(&xml, mode))
+        .await
+        .map_err(|e| format!("Path of Building stopped: {e}"))?
+}
+
 /// Link skill buffs and mercenary lines (3.30 Luminary; PoB has no mercenary actor).
 #[tauri::command]
 async fn pob_mercenary(app: tauri::AppHandle, xml: String) -> Result<Compared, String> {
@@ -356,6 +364,7 @@ pub fn run() {
             pob_skills,
             pob_trials,
             pob_readiness,
+            pob_cleanup,
             pob_mercenary,
             pob_version,
             market_get,

@@ -31,6 +31,7 @@ import { RunTracker } from "./Runs";
 import { WickermanPanel } from "./Wickerman";
 import { FatesPanel } from "./Fates";
 import { ReadinessPanel } from "./Readiness";
+import { CleanupPanel } from "./Cleanup";
 import { MercenaryPanel } from "./Mercenary";
 import { Earnings } from "./Earnings";
 import { FindingItem, StatChangeList } from "./parts";
@@ -513,6 +514,8 @@ function BuildView(props: {
       {stats && <MercenaryPanel key={`r${variant}`} disabled={props.disabled} xml={run((x) => Promise.resolve(x))} />}
 
       {stats && <ReadinessPanel key={`e${variant}`} disabled={props.disabled} xml={run((x) => Promise.resolve(x))} />}
+
+      {stats && <CleanupPanel key={`cl${variant}`} disabled={props.disabled} xml={run((x) => Promise.resolve(x))} />}
 
       {stats && <FatesPanel key={`f${variant}`} mode={mode} disabled={props.disabled} xml={run((x) => Promise.resolve(x))} />}
 

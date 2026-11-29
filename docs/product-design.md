@@ -460,6 +460,35 @@ Increased Critical Strikes and Combustion, wand "Adds Fire Damage to
 Spells"), and the level 91 build (only "to Attacks" flat fire: Combustion
 dead, Shade of Solaris at 82% uptime).
 
+**Built 2026-11-29 as v0.20.0 ("Build cleanup" panel): dead passives (§3.1),
+dead supports and cross-skill effects (this section), mana for every skill
+(§3.14 item 8).** Engine `cleanup(xml, mode)`, run with the build's own
+settings (conservative mode switches off charges and buffs like Lifetap's
+the build really has, and calls their passives dead): each allocated
+notable, keystone and small node removed together with PoB's `depends`
+(what drops with it, masteries included) using the misc calculator; each
+skill of each group as the main skill (damage, crit, hit rate, fire on
+hit, ignite, costs; speed, projectiles, area, duration); each support
+disabled and measured on its own group's skills and the main skill; mana
+and life each skill reserves (`skillData.ManaReservedBase`); "if you've
+dealt a Critical Strike in the past 8 seconds" lines with the best
+critting skill's uptime; Combustion on a non-main skill that ignites
+(−10% fire resistance as a line). `src/core/cleanup.ts` sorts passives
+into does nothing / only mana / mapping choice / keep (attribute
+requirement, a reservation that would switch an aura off), names a charge
+node with no generator, explains supports (what they do, or why not, e.g.
+Combustion on a skill with no fire damage), adds cross-skill effects as
+"Cheetah adds", and lists every skill's cost and payer. About 7 s.
+Measured: the level 91 build: Endurance, a max fire resistance and a
+strength node dead; Dreamer, Dynamo, Sovereignty mana only; Potency of
+Will +30% per cast; Expertise kept; Combustion dead and costs more; Shade
+of Solaris +21% at 82% uptime. Goratha's: Lifetap +19% damage on every
+group; Sovereignty keeps an aura on; Shade +26% (93%). Level 97: Enlighten
+frees 52 mana; Shade +12%, Combustion +8%. Not done: travel nodes leading
+only to a dead notable aren't freed with it (only what PoB's `depends`
+drops); the respec plan points to the passive advisor instead of choosing
+the new nodes itself.
+
 **Two scores for support ranking (added 2026-11-28).** For a
 non-stacking damage-over-time skill, rank each support swap by boss DPS and
 by mapping damage per cast (DPS × duration, §3.15 item 2): Swift Affliction
@@ -1060,7 +1089,7 @@ One session = one row. Each ends with a pushed build you can install from CI.
 | 7d | Minion builds (built 2026-11-02) (spectres, golems, Animate Guardian…): PoB puts their damage in the minion's output (`output.Minion`), so every advisor sees DPS 0 and ranks by effective HP only (found 2026-11-02 on a level 100 spectre Necromancer from the ladder) | A spectre build's passives, items, item check, comparison and audit are ranked by its minions' DPS |
 | 11 | Next, once Path of Building's 3.30 update is out: update PoB (`src-tauri/pob-version.txt`), then build tiers and the main skill (§3.14): tier picker, progression table, compare by tier, main skill picker, Full DPS, Righteous Fire margin warning, mana check (built 2026-11-18 as v0.15.0) | The streamer test build shows all five tiers with its real Fireball of Radiation; your builds pick a tier and a main skill; an auto-cast main skill is ranked by its own DPS; the test build's audit shows its Righteous Fire margin and which map mods would make it burn faster than it regenerates |
 | 12 | Endgame readiness check (§3.15, built 2026-11-28 as v0.19.0): a verdict per content from boss DPS, mapping damage per cast (DPS × debuff duration), max hits and self-damage margin; thresholds per league as data; map check from a copied map | Goratha's live build reads T16 ready, pinnacle slow, uber not ready, each with its deciding numbers; copying a "cannot regenerate" map says skip for a Righteous Fire build |
-| 13 | Dead passives and respec plan (§3.1), dead supports and cross-skill effects PoB doesn't count (§3.9), and the mana reservation check for every skill (§3.14 item 8): allocated points and support gems that change nothing, why, and what to use instead; every skill castable with the mana left | The level 91 test build lists Dreamer, Dynamo, Endurance and Potency of Will as dead (with the masteries Dreamer and Dynamo hold), keeps Expertise for dexterity, its respec plan matches the hand-made one (Acrimony, shield block cluster), and Combustion with Storm Brand is dead with Pact of Beidat suggested for the socket; Goratha's live build shows every skill paid in life and says a new Pact must go in a Lifetap group |
+| 13 | Dead passives and respec plan (§3.1), dead supports and cross-skill effects PoB doesn't count (§3.9), and the mana reservation check for every skill (§3.14 item 8) (built 2026-11-29 as v0.20.0): allocated points and support gems that change nothing, why, and what to use instead; every skill castable with the mana left | The level 91 test build lists Dreamer, Dynamo, Endurance and Potency of Will as dead (with the masteries Dreamer and Dynamo hold), keeps Expertise for dexterity, its respec plan matches the hand-made one (Acrimony, shield block cluster), and Combustion with Storm Brand is dead with Pact of Beidat suggested for the socket; Goratha's live build shows every skill paid in life and says a new Pact must go in a Lifetap group |
 | 14 | Atlas tree advisor (§3.16): plans by goal and stage (progression, gear, currency, challenges) as sourced data, matched to the build's readiness and content fit, measured with the run tracker | For the owner's Righteous Fire build: a progression plan for the first 20 / 60 / 150 points and a farming plan that favours content where monsters come to you, each with its source and date |
 | later | Patch impact (§3.10, built 2026-11-18 as v0.18.0); Foulborn uniques (§3.12); PoE2 via PoB's PoE2 version; Claude explanations | — |
 
