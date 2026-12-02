@@ -73,9 +73,11 @@
       resistance; §3.9); mana reservation check for every skill (§3.14
       item 8) (Built 2026-11-29 as v0.20.0, "Build cleanup" panel;
       check once on your build in the app.)
-- [ ] 14. Atlas tree advisor (design doc §3.16): 3.30 Atlas plans by goal
+- [x] 14. Atlas tree advisor (design doc §3.16): 3.30 Atlas plans by goal
       and stage as sourced data, matched to the build, measured with the
-      run tracker.
+      run tracker. (First version built 2026-12-02 as v0.21.0: plans and
+      build fit from GGG's 3.30.0c Atlas data; reading your own Atlas tree,
+      masteries, challenges and run tracker measurement are still to do.)
 
 ## Session notes
 
@@ -407,6 +409,13 @@
   group pinned): Reliquarian DPS 5.36M → 5.52M, chaos max hit 18,358 → 9,662
   with chaos resistance capped (cause not found yet); Luminary effective HP
   366,940 → 412,356, physical max hit 14,339 → 16,038; Goratha's unchanged.
+- **14 (Atlas plan):** GGG's Atlas export is a public GitHub repository
+  (cloned through the session's git proxy; regenerate the data with
+  `python3 -I scripts/gen-atlas.py <atlastree-export> <version>`). The
+  start node has no name and is free; plans that skipped it came out
+  empty. 3.30 Atlas strategy guides are mostly from currency sellers;
+  Maxroll's progression order is the only sourced plan, the farming plan's
+  content choice is Cheetah's own and says so.
 - **13 (build cleanup):** engine `cleanup` runs with the build's own PoB
   settings: in conservative mode, charges and buffs the build really has
   (endurance charges, Lifetap's buff) are off and their passives and gems
