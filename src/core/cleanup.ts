@@ -257,6 +257,12 @@ export interface CrossFinding {
   gain: number;
 }
 
+/** True when disabling this Combustion already lowers the main skill's DPS in PoB, so adding it again would count it twice. */
+function pobCountsIt(r: CleanupResult, c: CrossEffect): boolean {
+  const s = r.supports.find((x) => x.name === "Combustion" && r.groups.find((g) => g.index === x.group)?.skills.some((k) => k.name === c.skill));
+  return !!s && n(s.mainWithout, "CombinedDPS") < n(r.base, "CombinedDPS") * 0.995;
+}
+
 /** Effects one skill gives the main skill that Path of Building leaves out ("Cheetah adds"). */
 export function crossFindings(r: CleanupResult): CrossFinding[] {
   const out: CrossFinding[] = [];
@@ -272,7 +278,7 @@ export function crossFindings(r: CleanupResult): CrossFinding[] {
         dps,
         gain: (dps / c.dps - 1) * 100,
       });
-    } else if (c.works) {
+    } else if (c.works && !pobCountsIt(r, c)) {
       out.push({
         text: `Combustion on ${c.skill}: its ignites give enemies −10% fire resistance for your other fire skills too. PoB only counts it for ${c.skill}.`,
         dps: c.dpsWith,
