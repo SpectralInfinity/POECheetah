@@ -9,6 +9,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
+    "advice-review": "node scripts/advice-review.mjs",
     "tauri": "tauri"
   },
   "dependencies": {
