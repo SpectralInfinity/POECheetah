@@ -144,6 +144,14 @@ describe("crossFindings and mana", () => {
     expect(f[0].text).toMatch(/Storm Brand's crits \(7.8% crit, 2.6 hits a second: a crit in 80% of 8-second windows\)/);
   });
 
+  it("doesn't add Combustion when PoB already counts it on the main skill", () => {
+    const r = result();
+    r.cross[1] = { ...r.cross[1], works: true, dpsWith: 540_000 };
+    expect(crossFindings(r).some((f) => /Combustion/.test(f.text))).toBe(true);
+    r.supports[0] = { ...r.supports[0], mainWithout: { ...base, CombinedDPS: 460_000 } };
+    expect(crossFindings(r).some((f) => /Combustion/.test(f.text))).toBe(false);
+  });
+
   it("lists what each skill costs and what pays it, skipping the weapon swap", () => {
     const m = manaForEverySkill(result());
     expect(m.skills.map((s) => [s.name, s.payer, s.severity])).toEqual([

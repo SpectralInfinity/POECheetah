@@ -711,7 +711,7 @@ Ritual) aren't in PoB, so a copied T17 map lists those as "PoB doesn't know
 this mod"; no max-hit threshold for maps (shown through map mods instead);
 content fit by mechanic (monsters come to you vs chasing) is not scored.
 
-### 3.16 Atlas tree advisor (added 2026-11-29, owner's request)
+### 3.16 Atlas tree advisor (added 2026-11-29, owner's request; first version built 2026-12-02 as v0.21.0)
 
 3.30 rebuilt the Atlas passive tree (150 points, grown out from the centre;
 scarab effects moved into it as notables; Heist, Delve and Vaal side-area
@@ -731,6 +731,35 @@ Research first (don't trust memory): whether GGG publishes the 3.30 Atlas
 tree data; how to read the player's tree (a planner link pasted, since the
 game client can't be read, §4); which guides publish 3.30 Atlas strategies
 (Maxroll is reachable from the cloud environment).
+
+Research (2026-12-02): GGG publishes the Atlas tree as
+`grindinggear/atlastree-export` (3.30.0c, 2026-11-19: 1,119 nodes, 215
+notables, 18 keystones, 149 masteries, 150 points, `data.json` and
+`league.json`). Maxroll's "Atlas Passive Tree Explained" was updated
+2026-11-13 for 3.30: take map-drop passives first, then Ambush or Essence
+(near the start, not time-consuming), then the Eater of Worlds or Searing
+Exarch wheels; Synthesis and Conquerors as passive income; up to 3
+loadouts. Other 3.30 Atlas guides found are from currency sellers. Planner
+links are poeplanner.com short links; no official share format confirmed;
+poe.ninja's atlas trees are behind its login (§3.11).
+
+Built as (v0.21.0): `scripts/gen-atlas.py` turns GGG's `data.json` into
+`src/data/atlas-3.30.0c.json` (name, kind, text, links; each cluster tagged
+by content from its nodes' text, e.g. Maps, Essence, Strongbox, Breach,
+Ritual, Ultimatum, Altars). `src/core/atlas.ts`: shortest paths that never
+cross a mastery, plans built greedily (cheapest reachable notable of the
+step's content each time) within 20 / 60 / 150 points, travel counted.
+Plans: progression in Maxroll's order; farming = map drops, then the
+content that suits the build's style most (monsters come to you for
+Righteous Fire-type builds, ranked by Cheetah's own table, said so in the
+panel), then altars. Panel "Atlas plan": goal, points, each notable with
+its text and cost, the content that suits the build best and worst, and
+the sources. Measured on 3.30.0c: progression reaches map drops (4
+notables) at 30 points, Essence and Ambush at 47, altars at 60; farming
+for Righteous Fire takes Breach, Ritual, Ultimatum by 67. Not done:
+reading the player's current Atlas tree (no official share format; planner
+links need their site), masteries, the league's challenges, and measuring
+plans with the run tracker (§3.4).
 
 ### 3.10 Patch impact (added 2026-10-10; built 2026-11-18 as v0.18.0)
 
@@ -1090,7 +1119,7 @@ One session = one row. Each ends with a pushed build you can install from CI.
 | 11 | Next, once Path of Building's 3.30 update is out: update PoB (`src-tauri/pob-version.txt`), then build tiers and the main skill (§3.14): tier picker, progression table, compare by tier, main skill picker, Full DPS, Righteous Fire margin warning, mana check (built 2026-11-18 as v0.15.0) | The streamer test build shows all five tiers with its real Fireball of Radiation; your builds pick a tier and a main skill; an auto-cast main skill is ranked by its own DPS; the test build's audit shows its Righteous Fire margin and which map mods would make it burn faster than it regenerates |
 | 12 | Endgame readiness check (§3.15, built 2026-11-28 as v0.19.0): a verdict per content from boss DPS, mapping damage per cast (DPS × debuff duration), max hits and self-damage margin; thresholds per league as data; map check from a copied map | Goratha's live build reads T16 ready, pinnacle slow, uber not ready, each with its deciding numbers; copying a "cannot regenerate" map says skip for a Righteous Fire build |
 | 13 | Dead passives and respec plan (§3.1), dead supports and cross-skill effects PoB doesn't count (§3.9), and the mana reservation check for every skill (§3.14 item 8) (built 2026-11-29 as v0.20.0): allocated points and support gems that change nothing, why, and what to use instead; every skill castable with the mana left | The level 91 test build lists Dreamer, Dynamo, Endurance and Potency of Will as dead (with the masteries Dreamer and Dynamo hold), keeps Expertise for dexterity, its respec plan matches the hand-made one (Acrimony, shield block cluster), and Combustion with Storm Brand is dead with Pact of Beidat suggested for the socket; Goratha's live build shows every skill paid in life and says a new Pact must go in a Lifetap group |
-| 14 | Atlas tree advisor (§3.16): plans by goal and stage (progression, gear, currency, challenges) as sourced data, matched to the build's readiness and content fit, measured with the run tracker | For the owner's Righteous Fire build: a progression plan for the first 20 / 60 / 150 points and a farming plan that favours content where monsters come to you, each with its source and date |
+| 14 | Atlas tree advisor (§3.16, first version built 2026-12-02 as v0.21.0): plans by goal and stage (progression, gear, currency, challenges) as sourced data, matched to the build's readiness and content fit, measured with the run tracker | For the owner's Righteous Fire build: a progression plan for the first 20 / 60 / 150 points and a farming plan that favours content where monsters come to you, each with its source and date |
 | later | Patch impact (§3.10, built 2026-11-18 as v0.18.0); Foulborn uniques (§3.12); PoE2 via PoB's PoE2 version; Claude explanations | — |
 
 ## 8. Open questions
