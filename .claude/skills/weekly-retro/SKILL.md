@@ -16,7 +16,7 @@ owner's time and under 25 lines of output.
    - `git log --since="8 days ago" --oneline` on the default branch, and open PRs if
      the GitHub tools are available.
    - The next unchecked row and the open owner to-dos (PoolParty and POE Cheetah:
-     `docs/progress.md`; Dear Clutter: "Current status" in `CLAUDE.md` and the open
+     `docs/progress.md`; Dear Clutter: "Current status" in `AGENTS.md` and the open
      questions at the end of `docs/product.md`).
    - The last entry in `docs/retros.md` of each repo, if any.
 2. **Sort last week's work** into build vs launch/adoption/monetization (store listing,

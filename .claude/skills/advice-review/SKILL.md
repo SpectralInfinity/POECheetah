@@ -18,7 +18,7 @@ works for the owner: `docs/advice-review/README.md`.
    `src-tauri/pob-engine/lua/engine.lua`).
    - Don't argue with a grade about the game; ask the owner if a "why" is unclear or
      seems to contradict PoB's numbers, and say what PoB shows.
-   - Research the current league before relying on memory for mechanics (CLAUDE.md).
+   - Research the current league before relying on memory for mechanics (AGENTS.md).
 3. **Fix one kind per pull request,** each with a unit test on made-up stats or
    candidates (tests never use the owner's builds or the network) that fails before the
    fix. Then rerun `npm run advice-review -- --check`: the fixed advice must be gone, and

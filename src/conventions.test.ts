@@ -1,6 +1,6 @@
-// Repository conventions from CLAUDE.md, written as tests so a session that breaks
+// Repository conventions from AGENTS.md, written as tests so a session that breaks
 // one finds out from `npm test` instead of from review. When a rule changes, change
-// CLAUDE.md and this file in the same pull request.
+// AGENTS.md and this file in the same pull request.
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";

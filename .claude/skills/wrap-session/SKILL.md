@@ -25,7 +25,7 @@ percentages, in-game results, whether a correction should become a rule).
    about 40 lines, merge duplicates.
 4. **Setup proposals.** In the pull request description (or the final message if there
    is no PR), add a short "Setup proposals" section: up to three concrete changes to
-   `CLAUDE.md`, `src/conventions.test.ts`, skills or the session hook that would have
+   `AGENTS.md`, `src/conventions.test.ts`, skills or the session hook that would have
    made this session faster or avoided a mistake. Prefer a failing test over more
    prose. Do not apply them unless the owner says so.
 5. **Next.** End with one line: the next unchecked session row, and anything the owner

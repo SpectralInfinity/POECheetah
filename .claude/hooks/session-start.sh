@@ -1,7 +1,7 @@
 #!/bin/sh
 # Session start: show the next session row and what earlier sessions learned, so every
 # session starts from the same place. Read-only and fast; it never fails the session
-# (CLAUDE.md is the guidance, this is the reminder).
+# (AGENTS.md is the guidance, this is the reminder).
 cd "${CLAUDE_PROJECT_DIR:-.}" 2>/dev/null || exit 0
 
 echo "## Session start"
