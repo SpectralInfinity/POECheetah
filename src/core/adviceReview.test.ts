@@ -21,6 +21,14 @@ describe("advice review", () => {
     expect(new Set(items.map((i) => i.id)).size).toBe(items.length);
   });
 
+  it("leaves out PoE1-only parts for a PoE2 build", () => {
+    const e = { error: "x" };
+    const dump: AdviceDump = { build: { stats: { QuestRewardsMissing: 19 }, mainSkill: null }, conservative: { analysis: e, passives: e }, boss: { analysis: e, passives: e }, audit: e, readiness: e, cleanup: e };
+    const items = reviewItems("b", dump, 90, "poe2");
+    expect(items.map((i) => i.id)).toContain("b/any/health/quest-rewards");
+    expect(items.filter((i) => /^(audit|readiness|cleanup)/.test(i.text))).toEqual([]);
+  });
+
   it("reads grades back from a sheet it wrote", () => {
     const items = [item("Heart of Flame"), item("Elemental Overload"), item("Mind Over Matter")];
     const graded = renderReview(items, { [items[0].id]: { verdict: "good" }, [items[1].id]: { verdict: "bad", note: "a DoT build gains nothing from crits" } }, "# Sheet");

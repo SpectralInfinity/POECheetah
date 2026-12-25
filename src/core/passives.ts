@@ -1,5 +1,6 @@
 import { change } from "./analysis";
 import { avoidsDrawbacks, goalGain, type Goal } from "./goals";
+import { GAMES, type Game } from "./game";
 import type { Stats } from "./stats";
 
 /** One passive the engine calculated (design doc §3.1). */
@@ -34,8 +35,6 @@ export interface PassiveResult {
   masterySwaps: PassiveCandidate[];
 }
 
-/** Passive points from quests (all acts done); PoB's maximum is 99 levels + these. */
-export const QUEST_POINTS = 23;
 export const ASCENDANCY_POINTS = 8;
 
 /** Below this relative gain a passive isn't worth listing. */
@@ -169,13 +168,13 @@ export interface PassivePlan {
   swaps: PassiveAdvice[];
 }
 
-export function planPassives(r: PassiveResult, goal: Goal, limit = 10): PassivePlan {
+export function planPassives(r: PassiveResult, goal: Goal, limit = 10, game: Game = "poe1"): PassivePlan {
   const main = r.candidates.filter((c) => c.kind !== "ascendancy");
   const asc = r.candidates.filter((c) => c.kind === "ascendancy");
   return {
     noDamage: dealsNoDamage(r.before),
     used: r.pointsUsed,
-    available: Math.max(0, Math.min(r.level, 100) - 1) + QUEST_POINTS + r.extraPoints,
+    available: Math.max(0, Math.min(r.level, 100) - 1) + GAMES[game].questPoints + r.extraPoints,
     ascendancyUsed: r.ascendancyUsed,
     passives: rank(r.before, main, goal, limit),
     ascendancy: rank(r.before, asc, goal, 3),

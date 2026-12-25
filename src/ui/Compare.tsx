@@ -21,6 +21,7 @@ import {
   type StageChoice,
   type Stages,
 } from "../core/compare";
+import { GAMES, gameOf, type Game } from "../core/game";
 import { goalLabel, type Goal, type Mode } from "../core/goals";
 import { changeText } from "../core/itemCheck";
 import { formatPrice, NINJA_LEAGUES_URL } from "../core/market";
@@ -35,6 +36,8 @@ async function loadCode(text: string): Promise<string> {
   const link = readBuildLink(text);
   if (!link) return text.replace(/\s+/g, "");
   if (!isTauri()) throw new Error("Build links work in the app; in the browser preview, paste the code itself.");
+  if (link.kind === "ninja-poe2")
+    throw new Error("poe.ninja doesn't let other apps read its PoE2 characters. Open the character there, copy its Path of Building code, and paste that here.");
   if (link.kind === "raw") return (await invoke<string>("build_link_get", { url: link.url })).trim();
   return ninjaCode(await getJson(ninjaCharacterUrl(await getJson(NINJA_LEAGUES_URL), link)));
 }
@@ -57,6 +60,7 @@ interface Run {
   tree: { add: number; remove: number };
   gems: GemChange[];
   market: UniqueMarket | null;
+  game: Game;
 }
 
 function stageText(t: Target): string {
@@ -65,8 +69,8 @@ function stageText(t: Target): string {
 }
 
 /** Build comparison (design doc §3.0, §3.12 items 10–12, 14, 16): a guide or another character against mine. */
-export function CompareBuilds(props: { code: string; goal: Goal; mode: Mode; league: string; disabled: boolean }) {
-  const { goal, mode } = props;
+export function CompareBuilds(props: { game: Game; code: string; goal: Goal; mode: Mode; league: string; disabled: boolean }) {
+  const { game, goal, mode } = props;
   const [text, setText] = useState("");
   const [target, setTarget] = useState<Target | null>(null);
   const [run, setRun] = useState<Run | null>(null);
@@ -79,6 +83,7 @@ export function CompareBuilds(props: { code: string; goal: Goal; mode: Mode; lea
     setBusy("Reading the build…");
     try {
       const xml = await decodeBuildCode(await loadCode(text));
+      if (gameOf(xml) !== game) throw new Error(`That's a ${GAMES[gameOf(xml)].label} build, and yours is for ${GAMES[game].label}: only builds of the same game compare.`);
       const stages = readStages(xml);
       const mine = await decodeBuildCode(props.code);
       const summary = readBuildSummary(xml);
@@ -120,7 +125,7 @@ export function CompareBuilds(props: { code: string; goal: Goal; mode: Mode; lea
         mode === "boss"
           ? { mine: result.mine.stats, target: result.target.stats }
           : { mine: (await calculateIn(mine, "boss")).stats, target: (await calculateIn(theirs, "boss", part)).stats };
-      const market = props.league ? await loadUniqueMarket(props.league).catch(() => null) : null;
+      const market = props.league ? await loadUniqueMarket(props.league, game).catch(() => null) : null;
       setRun({
         mode,
         stageText: stageText(target),
@@ -131,6 +136,7 @@ export function CompareBuilds(props: { code: string; goal: Goal; mode: Mode; lea
         tree: treeChange(mine, theirs),
         gems: gemChanges(mine, theirs),
         market,
+        game,
       });
     } catch (e) {
       setError(message(e));
@@ -146,7 +152,7 @@ export function CompareBuilds(props: { code: string; goal: Goal; mode: Mode; lea
     <section className="panel">
       <h3>Compare to a build or guide</h3>
       <p className="muted small">
-        Paste a Path of Building code or a link to one (pobb.in, pastebin, a poe.ninja character). Guides with
+        Paste a Path of Building code or a link to one (pobb.in, pastebin{game === "poe1" ? ", a poe.ninja character" : ""}). Guides with
         several stages start at the one closest to your tree. The app swaps their gear one slot at a time, and their
         tree, gems and config as wholes, into your build, and lists what to change first. Takes up to a minute.
       </p>
@@ -193,16 +199,16 @@ function StagePicker(props: { label: string; sets: { id: number; title: string }
 }
 
 /** A unique's poe.ninja price ("Name, Base" as PoB names it); rares have none. */
-function priceText(c: Change, market: UniqueMarket | null): string | null {
+function priceText(c: Change, market: UniqueMarket | null, game: Game): string | null {
   if (c.kind !== "slot") return null;
   if (c.rarity !== "UNIQUE") return "rare: price it on the trade site";
   const [name, ...base] = (c.item ?? "").split(", ");
   const p = market?.prices.price(name, base.join(", ") || undefined);
-  return p ? `~${formatPrice(p.chaos, market?.divine ?? null)}${p.note ? ` (${p.note})` : ""}` : null;
+  return p ? `~${formatPrice(p.chaos, market?.divine ?? null, game)}${p.note ? ` (${p.note})` : ""}` : null;
 }
 
 function ChangeItem({ c, run, noDamage }: { c: Change; run: Run; noDamage: boolean }) {
-  const price = priceText(c, run.market);
+  const price = priceText(c, run.market, run.game);
   return (
     <li className="passive">
       <strong>{c.label}</strong>

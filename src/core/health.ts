@@ -1,3 +1,4 @@
+import type { Game } from "./game";
 import { formatStat, type Stats } from "./stats";
 
 /**
@@ -29,6 +30,10 @@ export const THRESHOLDS = {
   minPool: 3500,
   /** Spell suppression at or above this (%) but below 100 counts as invested but uncapped. */
   suppressionInvested: 30,
+  /** PoE2: from this level the campaign, and so its permanent rewards, should be done. */
+  campaignLevel: 65,
+  /** PoE2: fewer unallocated rewards than this may be ones the player really hasn't taken. */
+  minRewardsMissing: 5,
 };
 
 const DAMAGE_TYPES = ["Physical", "Fire", "Cold", "Lightning", "Chaos"] as const;
@@ -42,7 +47,7 @@ const ATTRIBUTES = [
 const num = (v: number) => formatStat("number", v);
 const has = (s: Stats, key: string) => typeof s[key] === "number";
 
-export function checkBuild(s: Stats, level: number): Finding[] {
+export function checkBuild(s: Stats, level: number, game: Game = "poe1"): Finding[] {
   const findings: Finding[] = [];
   const add = (severity: Severity, id: string, title: string, detail: string) =>
     findings.push({ id, severity, title, detail });
@@ -55,6 +60,22 @@ export function checkBuild(s: Stats, level: number): Finding[] {
       "No minion for Path of Building to calculate",
       "Your main skill raises minions, but none is chosen in Path of Building (for spectres: pick them in the Skills tab), so its damage shows as 0 and the advice can only rank defence. Choose the minion, then paste the code again.",
     );
+  }
+
+  // PoE2 campaign rewards are tree nodes in its Path of Building; older codes lack them.
+  const rewards = s.QuestRewardsMissing ?? 0;
+  const rewardsLeftOut = level >= THRESHOLDS.campaignLevel && rewards >= THRESHOLDS.minRewardsMissing;
+  if (rewardsLeftOut) {
+    add(
+      "warning",
+      "quest-rewards",
+      `${rewards} campaign rewards aren't in this code`,
+      "Path of Building keeps the campaign's permanent rewards (Spirit, resistances, life) as nodes beside the passive tree, and most are unallocated here, so those stats show too low. Allocate the ones you have, then paste the code again.",
+    );
+  }
+  if ((s.SpiritUnreserved ?? 0) < 0) {
+    const why = rewardsLeftOut ? " The missing campaign rewards may explain it." : "";
+    add("warning", "spirit", "Not enough Spirit", `Your persistent skills reserve ${num(-s.SpiritUnreserved)} more Spirit than you have, so they can't all be active.${why}`);
   }
 
   // Weak spots by maximum hit taken.
@@ -107,7 +128,9 @@ export function checkBuild(s: Stats, level: number): Finding[] {
       );
     }
   }
-  if ((s.ChaosResist ?? 0) < 0) {
+  // Chaos Inoculation: 1 life, and no chaos hit is ever big enough, so there is no maximum.
+  const chaosImmune = s.Life === 1 && !has(s, "ChaosMaximumHitTaken");
+  if ((s.ChaosResist ?? 0) < 0 && !chaosImmune) {
     add("warning", "res-Chaos", `Chaos resistance ${s.ChaosResist}%`, "Negative chaos resistance makes chaos damage hit harder than normal.");
   }
 
@@ -167,9 +190,9 @@ export function checkBuild(s: Stats, level: number): Finding[] {
     }
   }
 
-  // Pool size.
+  // Pool size (PoE1 only: no threshold has been checked on PoE2 builds yet).
   const pool = (s.Life ?? 0) + (s.EnergyShield ?? 0);
-  if (level >= THRESHOLDS.poolLevel && has(s, "Life") && pool < THRESHOLDS.minPool) {
+  if (game === "poe1" && level >= THRESHOLDS.poolLevel && has(s, "Life") && pool < THRESHOLDS.minPool) {
     add(
       "warning",
       "pool",

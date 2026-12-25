@@ -8,7 +8,7 @@ use std::path::PathBuf;
 fn main() {
     let path = std::env::args().nth(1).expect("usage: stats <build.xml>");
     let xml = std::fs::read_to_string(&path).expect("read build XML");
-    let pob = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../pob");
+    let pob = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..").join(pob_engine::Game::of_build(&xml).pob_folder());
     let started = std::time::Instant::now();
     let engine = pob_engine::Engine::start(&pob).expect("start Path of Building");
     let loaded = std::time::Instant::now();

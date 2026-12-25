@@ -37,7 +37,8 @@
       "icons/icon.ico"
     ],
     "resources": {
-      "pob/": "pob/"
+      "pob/": "pob/",
+      "pob2/": "pob2/"
     }
   },
   "plugins": {

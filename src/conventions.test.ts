@@ -41,7 +41,7 @@ function leagueNames(): Set<string> {
       Object.values(o).forEach(walk);
     }
   };
-  walk(JSON.parse(read("src/core/__fixtures__/ninja-index-state.json")));
+  for (const f of ["ninja-index-state", "ninja-poe2-leagues"]) walk(JSON.parse(read(`src/core/__fixtures__/${f}.json`)));
   return names;
 }
 

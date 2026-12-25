@@ -50,10 +50,12 @@ const updateBox = () => screen.getByLabelText("Newer Path of Building code") as 
 const itemPanel = () => within(screen.getByRole("heading", { name: "Item check" }).closest("section")!);
 const versions = () => within(screen.getByRole("heading", { name: "Versions" }).closest("section")!);
 
+const toPoe2 = (xml: string) => xml.replace("<PathOfBuilding>", "<PathOfBuilding2>").replace("</PathOfBuilding>", "</PathOfBuilding2>");
+
 /** Opens the app and adds a build. */
-async function addBuild(name = "Mine") {
+async function addBuild(name = "Mine", xml = build()) {
   await waitFor(() => screen.getByLabelText("Path of Building code"));
-  type("Path of Building code", await encodeBuildCode(build()));
+  type("Path of Building code", await encodeBuildCode(xml));
   type("Name (optional)", name);
   await waitFor(() => expect(button("Add build").disabled).toBe(false));
   fireEvent.click(button("Add build"));
@@ -196,5 +198,36 @@ describe("Save new version", () => {
     await waitFor(() => expect(updateBox().value).toBe(""));
     expect(versions().getAllByRole("listitem")).toHaveLength(2);
     expect(panel.queryByText(/./, { selector: ".error" })).toBeNull();
+  });
+});
+
+describe("a PoE2 build", () => {
+  const panel = (name: string | RegExp) => screen.queryByRole("heading", { name });
+
+  it("shows the panels that work for PoE2 and leaves PoE1's out", async () => {
+    render(<App />);
+    await addBuild("Trapper", toPoe2(build()));
+    await waitFor(() => expect(panel(/^Next passives/)).not.toBeNull());
+    expect(panel("Honest DPS, bosses and gems")).not.toBeNull();
+    expect(panel("Not for PoE2 yet")).not.toBeNull();
+    expect(panel(/Wickerman|Mercenar|Atlas|Fates/)).toBeNull();
+    expect(screen.queryAllByText("Spell suppression")).toEqual([]);
+  });
+
+  it("keeps the PoE1 panels on a PoE1 build", async () => {
+    render(<App />);
+    await addBuild();
+    await waitFor(() => expect(panel("Honest DPS, bosses, gems and pantheon")).not.toBeNull());
+    expect(panel("Not for PoE2 yet")).toBeNull();
+    expect(panel(/Atlas/)).not.toBeNull();
+  });
+
+  it("isn't updated with a PoE1 build's code", async () => {
+    render(<App />);
+    await addBuild("Trapper", toPoe2(build()));
+    fireEvent.change(updateBox(), { target: { value: await encodeBuildCode(build(95)) } });
+    fireEvent.click(within(updateBox().closest("section")!).getByRole("button"));
+    await screen.findByText("That's a PoE1 build, and this one is for PoE2. Add it as a build of its own.");
+    expect(versions().getAllByRole("listitem")).toHaveLength(1);
   });
 });

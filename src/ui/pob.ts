@@ -11,6 +11,7 @@ import type { ReadinessResult } from "../core/readiness";
 import type { CleanupResult } from "../core/cleanup";
 import type { UniqueTrial, UpgradeResult } from "../core/upgrades";
 import type { Stats } from "../core/stats";
+import { gameOf, type Game } from "../core/game";
 import { isTauri } from "../data/db";
 
 export interface PobResult {
@@ -21,10 +22,15 @@ export interface PobResult {
   pobVersion?: string | null;
 }
 
-/** The bundled Path of Building release (e.g. "v2.68.1"), without starting it. */
-export async function bundledPobVersion(): Promise<string | null> {
+/** The bundled Path of Building release for a game (e.g. "v2.68.1"), without starting it. */
+export async function bundledPobVersion(game: Game): Promise<string | null> {
   if (!isTauri()) return "preview";
-  return invoke<string>("pob_version");
+  return invoke<string>("pob_version", { game });
+}
+
+/** Starts a game's Path of Building in the background (it takes a few seconds). */
+export function warmPob(game: Game): void {
+  if (isTauri()) invoke("pob_warm", { game }).catch(() => {});
 }
 
 /** Calculates build XML with the Path of Building engine in the Rust shell. */
@@ -160,6 +166,7 @@ function previewResult(xml: string): PobResult {
       Evasion: 1453,
       EffectiveBlockChance: 47,
       EffectiveSpellSuppressionChance: 100,
+      ...(gameOf(xml) === "poe2" ? { Spirit: 160, DeflectChance: 34, QuestRewardsMissing: 0 } : {}),
       FireResist: 90,
       FireResistOverCap: 27,
       ColdResist: -50,
@@ -210,11 +217,13 @@ function previewAnalysis(xml: string): Analysis {
     cleared: ["Is the enemy Ignited?", "Is the enemy Chilled?", "# of Withered Stacks: 15"],
     enemyIsBoss: "Guardian/Pinnacle Boss",
     uber: scaled(0.3),
-    pantheonMajor: {
-      current: "Lunaris",
-      options: [god("Lunaris", configured.TotalEHP), god("Solaris", configured.TotalEHP * 0.91)],
-    },
-    pantheonMinor: { current: "Ryslatha", options: [god("Gruthkul", configured.TotalEHP), god("Yugul", configured.TotalEHP)] },
+    ...(gameOf(xml) === "poe1" && {
+      pantheonMajor: {
+        current: "Lunaris",
+        options: [god("Lunaris", configured.TotalEHP), god("Solaris", configured.TotalEHP * 0.91)],
+      },
+      pantheonMinor: { current: "Ryslatha", options: [god("Gruthkul", configured.TotalEHP), god("Yugul", configured.TotalEHP)] },
+    }),
     supports: {
       baseDps: configured.CombinedDPS,
       current: [

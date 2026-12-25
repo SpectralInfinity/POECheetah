@@ -9,6 +9,11 @@ export interface PantheonOption {
   stats: Stats;
 }
 
+export interface PantheonGroup {
+  current: string;
+  options: PantheonOption[];
+}
+
 export interface Analysis {
   configured: Stats;
   conservative: Stats;
@@ -17,14 +22,21 @@ export interface Analysis {
   /** The build's "Is the enemy a Boss?" setting, as PoB labels it. */
   enemyIsBoss: string;
   uber: Stats;
-  pantheonMajor: { current: string; options: PantheonOption[] };
-  pantheonMinor: { current: string; options: PantheonOption[] };
+  /** Missing for PoE2, which has no pantheon. */
+  pantheonMajor?: PantheonGroup | null;
+  pantheonMinor?: PantheonGroup | null;
   supports: {
     baseDps: number;
     current: { name: string; dpsWithout: number }[];
     replacing: string;
     /** Best first; `level` is the gem level calculated (its natural maximum). */
-    candidates: { name: string; level?: number; stats: Stats }[];
+    candidates: {
+      name: string;
+      level?: number;
+      stats: Stats;
+      /** PoE2 only: whether it's a lineage support, which is traded. The others are cut from uncut gems. */
+      lineage?: boolean;
+    }[];
   } | null;
   /** How the config was set for ranking supports. */
   mode?: Mode;
@@ -43,7 +55,7 @@ export interface PantheonAdvice {
 }
 
 /** The pantheon option with the highest effective HP, compared to the current one. */
-export function pantheonAdvice(group: Analysis["pantheonMajor"], currentEhp: number): PantheonAdvice {
+export function pantheonAdvice(group: PantheonGroup, currentEhp: number): PantheonAdvice {
   const ehp = (o: PantheonOption) => o.stats.TotalEHP ?? 0;
   const best = group.options.reduce<PantheonOption | null>((a, o) => (!a || ehp(o) > ehp(a) ? o : a), null);
   const noDifference = group.options.every((o) => Math.abs(ehp(o) - currentEhp) < 1);
@@ -77,7 +89,7 @@ export function supportAdvice(
     const gain = change(s.baseDps, c.stats.CombinedDPS ?? 0);
     if (gain <= 0.005) continue;
     const level = c.level ?? 20;
-    if (!priceOf) {
+    if (!priceOf || c.lineage === false) {
       better.push({ name: c.name, level, gain });
       continue;
     }

@@ -94,3 +94,27 @@ it("formats durations", () => {
   expect(clock(754_000)).toBe("12:34");
   expect(clock(4_000_000)).toBe("1:06:40");
 });
+
+describe("PoE2's log", () => {
+  it("reads zone changes from its [SCENE] lines and ascendancy names with spaces", () => {
+    const events = parseLog(readFileSync(new URL("./__fixtures__/client-log-poe2.txt", import.meta.url), "utf8"));
+    expect(events.filter((e) => e.kind === "entered").map((e) => e.kind === "entered" && e.area)).toEqual(["Felled Hideout", "Augury", "Felled Hideout"]);
+    const s = summarize(events);
+    expect(s.runs.map((r) => [r.area, r.level, r.deaths, clock(r.active)])).toEqual([["Augury", 79, 1, "5:01"]]);
+    expect(s.levels).toMatchObject([{ level: 88 }]);
+    expect(events.find((e) => e.kind === "level")).toMatchObject({ className: "Acolyte of Chayula" });
+    expect(s.current).toMatchObject({ area: "Felled Hideout", kind: "hideout" });
+  });
+
+  it("doesn't count an area twice when a log names it both ways", () => {
+    const line = (s: string, text: string) => `2026/12/20 18:0${s} 1 2 [INFO Client 1] ${text}`;
+    const log = [
+      '2026/12/20 18:00:00 1 2 [DEBUG Client 1] Generating level 79 area "MapAugury" with seed 5',
+      line("0:03", "[SCENE] Set Source [Augury]"),
+      line("0:04", ": You have entered Augury."),
+      line("2:00", "[SCENE] Set Source [Act 1]"),
+      line("2:03", ": You have entered Felled Hideout."),
+    ].join("\n");
+    expect(summarize(parseLog(log)).runs).toHaveLength(1);
+  });
+});

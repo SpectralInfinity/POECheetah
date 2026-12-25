@@ -6,7 +6,9 @@ export type BuildLink =
   /** The page's text is the PoB code. */
   | { kind: "raw"; url: string }
   /** A poe.ninja character page: the code comes from its character data. */
-  | { kind: "ninja"; league: string; account: string; name: string };
+  | { kind: "ninja"; league: string; account: string; name: string }
+  /** A PoE2 poe.ninja character: poe.ninja keeps that data to itself, so the code has to be copied by hand. */
+  | { kind: "ninja-poe2" };
 
 /** What a pasted link points to; null when it isn't a build link the app reads. */
 export function readBuildLink(text: string): BuildLink | null {
@@ -29,6 +31,7 @@ export function readBuildLink(text: string): BuildLink | null {
     return id ? { kind: "raw", url: `https://pastebin.com/raw/${encodeURIComponent(id)}` } : null;
   }
   if (host === "poe.ninja") {
+    if (parts[0] === "poe2") return parts.includes("character") ? { kind: "ninja-poe2" } : null;
     // poe.ninja/poe1/builds/<league>/character/<account>/<name> (older links lack "poe1")
     const at = parts.indexOf("character");
     if (parts[at - 2] !== "builds" || at < 0 || !parts[at + 1] || !parts[at + 2]) return null;

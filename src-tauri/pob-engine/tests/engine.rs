@@ -1,19 +1,25 @@
-//! Runs the real Path of Building from src-tauri/pob (scripts/fetch-pob.sh).
+//! Runs the real Path of Building from src-tauri/pob (PoE1) and src-tauri/pob2
+//! (PoE2), as scripts/fetch-pob.sh downloads them.
 //! Expected numbers come from PoB's own headless wrapper in plain LuaJIT, so
 //! these tests check that the embedded engine calculates exactly like PoB.
 //! Skipped when PoB isn't downloaded, unless REQUIRE_POB is set (CI sets it).
 
 use std::path::PathBuf;
 
-use pob_engine::{Engine, Mode, StatWeight};
+use pob_engine::{Engine, Game, Mode, StatWeight};
 
 fn pob_dir() -> Option<PathBuf> {
-    let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../pob");
+    pob_dir_of(Game::Poe1)
+}
+
+fn pob_dir_of(game: Game) -> Option<PathBuf> {
+    let folder = game.pob_folder();
+    let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..").join(folder);
     if dir.join("src/HeadlessWrapper.lua").exists() {
         return Some(dir);
     }
     if std::env::var_os("REQUIRE_POB").is_some() {
-        panic!("Path of Building not found in src-tauri/pob; run scripts/fetch-pob.sh");
+        panic!("Path of Building not found in src-tauri/{folder}; run scripts/fetch-pob.sh");
     }
     eprintln!("skipping: Path of Building not downloaded (scripts/fetch-pob.sh)");
     None
@@ -517,4 +523,77 @@ fn cleans_up_passives_supports_and_costs_and_leaves_the_build_unchanged() {
     }
     assert!(r["reserved"].is_array() && r["cross"].is_array());
     assert_eq!(engine.load_build(&xml).expect("build loads again").stats, before.stats);
+}
+
+// --- PoE2 (design doc §3.17) ---------------------------------------------------------
+
+/// Made up: a level 90 Stormweaver casting Spark, without the campaign's rewards.
+const STORMWEAVER: &str = include_str!("fixtures/poe2-stormweaver.xml");
+
+#[test]
+fn tells_the_games_apart() {
+    assert_eq!(Game::of_build(STORMWEAVER), Game::Poe2);
+    assert_eq!(Game::of_build(include_str!("fixtures/fireball-witch.xml")), Game::Poe1);
+}
+
+#[test]
+fn calculates_a_poe2_build() {
+    let Some(dir) = pob_dir_of(Game::Poe2) else { return };
+    let engine = Engine::start(&dir).expect("engine starts");
+    let build = engine.load_build(STORMWEAVER).expect("build loads");
+    assert_eq!(build.main_skill.as_deref(), Some("Spark"));
+    assert!(build.pob_version.as_deref().is_some_and(|v| v.starts_with("v0.")), "{:?}", build.pob_version);
+    assert!((build.stats["CombinedDPS"] - 2993.76).abs() < 0.01, "{}", build.stats["CombinedDPS"]);
+    assert!((build.stats["TotalEHP"] - 1955.58).abs() < 0.01, "{}", build.stats["TotalEHP"]);
+    assert_eq!(build.stats["QuestRewardsMissing"], 19.0);
+}
+
+#[test]
+fn analyses_a_poe2_build_without_a_pantheon() {
+    let Some(dir) = pob_dir_of(Game::Poe2) else { return };
+    let engine = Engine::start(&dir).expect("engine starts");
+    let analysis = engine.analyse(STORMWEAVER, Mode::Configured).expect("analysed");
+    assert!(analysis.get("pantheonMajor").is_none_or(|p| p.is_null()));
+    assert!(analysis["uber"]["CombinedDPS"].as_f64() < analysis["configured"]["CombinedDPS"].as_f64());
+    let candidates = analysis["supports"]["candidates"].as_array().expect("supports to try");
+    for lineage in [true, false] {
+        assert!(candidates.iter().any(|c| c["lineage"] == lineage), "supports say whether they are lineage ({lineage})");
+    }
+}
+
+#[test]
+fn finds_poe2_passives_without_quest_rewards_and_leaves_the_build_unchanged() {
+    let Some(dir) = pob_dir_of(Game::Poe2) else { return };
+    let engine = Engine::start(&dir).expect("engine starts");
+    let before = engine.load_build(STORMWEAVER).expect("build loads");
+    let result = engine.passives(STORMWEAVER, Mode::Configured).expect("passives");
+    let candidates = result["candidates"].as_array().expect("candidates");
+    assert!(candidates.len() > 20, "{}", candidates.len());
+    assert!(candidates.iter().all(|c| c["kind"] != "mastery"), "PoE2 has no masteries to pick");
+    // The campaign's rewards are nodes worth nothing to a player who hasn't got them.
+    let spirit = |s: &serde_json::Value| s["Spirit"].as_f64().unwrap_or(0.0);
+    assert!(candidates.iter().all(|c| spirit(&c["stats"]) <= spirit(&result["before"]) + 29.0), "a quest reward is recommended");
+    assert_eq!(engine.load_build(STORMWEAVER).expect("build loads again").stats, before.stats);
+}
+
+#[test]
+fn tries_poe2_items_and_uniques() {
+    let Some(dir) = pob_dir_of(Game::Poe2) else { return };
+    let engine = Engine::start(&dir).expect("engine starts");
+    let ring = RING.replace("Gold Ring", "Ruby Ring");
+    let trial = engine.try_item(STORMWEAVER, &ring, Mode::Configured).expect("item tried");
+    assert_eq!(trial.slots.iter().map(|s| s.slot.as_str()).collect::<Vec<_>>(), ["Ring 1", "Ring 2"]);
+    for slot in &trial.slots {
+        assert!(slot.stats["Life"] > trial.before["Life"] + 49.0, "life goes up in {}", slot.slot);
+    }
+
+    let names = ["Kaom's Heart", "Not A Real Unique"].map(String::from);
+    let result = engine.upgrades(STORMWEAVER, Mode::Configured, &names).expect("upgrades");
+    assert_eq!(result["missing"], serde_json::json!(["Not A Real Unique"]));
+    assert_eq!(result["uniques"][0]["slot"], "Body Armour");
+
+    let weights = [StatWeight { stat: "CombinedDPS".into(), weight_mult: 1.0 }];
+    let search = engine.rare_search(STORMWEAVER, Mode::Conservative, "Ring 1", &weights).expect("search");
+    let query: serde_json::Value = serde_json::from_str(&search.query).expect("query is JSON");
+    assert_eq!(query["query"]["filters"]["type_filters"]["filters"]["category"]["option"], "accessory.ring");
 }

@@ -24,6 +24,12 @@ describe("passive advisor", () => {
     expect(plan.passives[2].dps).toBeCloseTo(0.12);
   });
 
+  it("counts the points each game's quests give", () => {
+    // 89 for level 90, 2 extra, and 23 (PoE1) or 24 (PoE2) from quests.
+    expect(planPassives(result([]), "damage").available).toBe(114);
+    expect(planPassives(result([]), "damage", 10, "poe2").available).toBe(115);
+  });
+
   it("switches goal: defence ranks by effective HP, balanced averages both", () => {
     const dmg = node({ name: "Dmg", stats: { CombinedDPS: 1100 } });
     const life = node({ name: "Life", stats: { TotalEHP: 10_500, Life: 3150 } });

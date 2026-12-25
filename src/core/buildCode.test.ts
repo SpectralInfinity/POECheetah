@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { decodeBuildCode, encodeBuildCode, readBuildSummary } from "./buildCode";
+import { decodeBuildCode, encodeBuildCode, gameOfSummary, readBuildSummary } from "./buildCode";
 
 const XML =
   '<?xml version="1.0" encoding="UTF-8"?>\n<PathOfBuilding>\n' +
@@ -25,6 +25,12 @@ describe("PoB build codes", () => {
   });
 
   it("reads class, ascendancy and level", () => {
-    expect(readBuildSummary(XML)).toEqual({ className: "Witch", ascendancy: "Elementalist", level: 92 });
+    expect(readBuildSummary(XML)).toEqual({ game: "poe1", className: "Witch", ascendancy: "Elementalist", level: 92 });
+  });
+
+  it("tells a PoE2 build by its root element, and takes builds saved before PoE2 support as PoE1", () => {
+    const poe2 = XML.replace("<PathOfBuilding>", "<PathOfBuilding2>").replace("</PathOfBuilding>", "</PathOfBuilding2>");
+    expect(readBuildSummary(poe2)).toMatchObject({ game: "poe2", className: "Witch" });
+    expect(gameOfSummary({ className: "Witch", ascendancy: "None", level: 92 })).toBe("poe1");
   });
 });

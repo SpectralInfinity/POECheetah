@@ -1,3 +1,5 @@
+import type { Game } from "./game";
+
 /** Path of Building output: its stat keys (e.g. `CombinedDPS`) to numbers. */
 export type Stats = Record<string, number>;
 
@@ -5,6 +7,8 @@ export interface StatDef {
   key: string;
   label: string;
   kind: "number" | "percent";
+  /** The game that has it, when only one does. */
+  game?: Game;
 }
 
 /** The stats the app shows and stores per build version, in display order. */
@@ -14,11 +18,13 @@ export const HEADLINE_STATS: StatDef[] = [
   { key: "Life", label: "Life", kind: "number" },
   { key: "EnergyShield", label: "Energy shield", kind: "number" },
   { key: "Mana", label: "Mana", kind: "number" },
+  { key: "Spirit", label: "Spirit", kind: "number", game: "poe2" },
   { key: "Armour", label: "Armour", kind: "number" },
   { key: "Evasion", label: "Evasion", kind: "number" },
   { key: "EffectiveBlockChance", label: "Block", kind: "percent" },
+  { key: "DeflectChance", label: "Deflect", kind: "percent", game: "poe2" },
   { key: "EffectiveSpellBlockChance", label: "Spell block", kind: "percent" },
-  { key: "EffectiveSpellSuppressionChance", label: "Spell suppression", kind: "percent" },
+  { key: "EffectiveSpellSuppressionChance", label: "Spell suppression", kind: "percent", game: "poe1" },
   { key: "FireResist", label: "Fire res", kind: "percent" },
   { key: "ColdResist", label: "Cold res", kind: "percent" },
   { key: "LightningResist", label: "Lightning res", kind: "percent" },
@@ -29,6 +35,9 @@ export const HEADLINE_STATS: StatDef[] = [
   { key: "LightningMaximumHitTaken", label: "Max lightning hit", kind: "number" },
   { key: "ChaosMaximumHitTaken", label: "Max chaos hit", kind: "number" },
 ];
+
+/** The headline stats a game has. */
+export const headlineStats = (game: Game) => HEADLINE_STATS.filter((d) => !d.game || d.game === game);
 
 /** Keeps only the headline stats PoB reported. */
 export function pickHeadline(all: Stats): Stats {

@@ -9,6 +9,7 @@
 import { pantheonAdvice, supportAdvice, type Analysis } from "./analysis";
 import { adviseOptions, adviseStance, planFlasks, type AuditResult } from "./audit";
 import { passiveFindings, supportFindings, type CleanupResult } from "./cleanup";
+import type { Game } from "./game";
 import { goalLabel, type Goal } from "./goals";
 import { checkBuild } from "./health";
 import { planPassives, type PassiveAdvice, type PassiveResult } from "./passives";
@@ -76,15 +77,15 @@ function passiveText(a: PassiveAdvice, noDamage: boolean): string {
   return `${a.name}${alike} [${a.kind}, ${cost}]${what}: ${effect}${via}${swap}`;
 }
 
-/** Every piece of advice for one build. */
-export function reviewItems(build: string, dump: AdviceDump, level: number): ReviewItem[] {
+/** Every piece of advice for one build. PoE2 builds get only the parts the app shows for them (design doc §3.17). */
+export function reviewItems(build: string, dump: AdviceDump, level: number, game: Game = "poe1"): ReviewItem[] {
   const items: ReviewItem[] = [];
   const add = (goal: Goal | null, family: Family, subject: string, text: string, rank: number) =>
     items.push({ id: [build, goal ?? "any", family, subject].join("/"), build, goal, family, text, rank });
   const error = (part: string, e: { error: string }) => add(null, "error", part, `${part} failed: ${e.error}`, 1);
 
   if (failed(dump.build)) error("build", dump.build);
-  else checkBuild(dump.build.stats, level).forEach((f, i) => add(null, "health", f.id, `${f.severity}: ${f.title}. ${f.detail}`, i + 1));
+  else checkBuild(dump.build.stats, level, game).forEach((f, i) => add(null, "health", f.id, `${f.severity}: ${f.title}. ${f.detail}`, i + 1));
 
   for (const { goal, mode } of REVIEW_GOALS) {
     const m = dump[mode];
@@ -112,13 +113,13 @@ export function reviewItems(build: string, dump: AdviceDump, level: number): Rev
     }
     if (failed(m.passives)) error(`${mode} passives`, m.passives);
     else {
-      const plan = planPassives(m.passives, goal);
+      const plan = planPassives(m.passives, goal, 10, game);
       plan.passives.forEach((a, i) => add(goal, "passives", a.name, passiveText(a, plan.noDamage), i + 1));
       plan.ascendancy.forEach((a, i) => add(goal, "ascendancy", a.name, passiveText(a, plan.noDamage), i + 1));
       plan.swaps.forEach((a, i) => add(goal, "mastery-swap", a.name, passiveText(a, plan.noDamage), i + 1));
       if (plan.passives.length === 0) add(goal, "passives", "none", "No passive within reach improves this goal", 1);
     }
-    if (!failed(dump.audit)) {
+    if (game === "poe1" && !failed(dump.audit)) {
       adviseOptions(dump.audit, goal)
         .filter((o) => o.verdict !== "ok" && o.verdict !== "off")
         .forEach((o, i) => add(goal, "conditions", o.var, `${o.label} (${o.verdict}): ${o.text}`, i + 1));
@@ -140,6 +141,7 @@ export function reviewItems(build: string, dump: AdviceDump, level: number): Rev
       }
     }
   }
+  if (game === "poe2") return items;
   if (failed(dump.audit)) error("audit", dump.audit);
 
   if (failed(dump.readiness)) error("readiness", dump.readiness);

@@ -92,6 +92,23 @@ describe("build health check", () => {
     expect(checkBuild(covered, 95).map((f) => f.id)).not.toContain("minion-missing");
   });
 
+  it("checks PoE2's campaign rewards and Spirit, and leaves PoE1's pool size out", () => {
+    const poe2 = { ...covered, QuestRewardsMissing: 19, SpiritUnreserved: -70 };
+    const f = checkBuild(poe2, 90, "poe2");
+    expect(f.find((x) => x.id === "quest-rewards")?.title).toBe("19 campaign rewards aren't in this code");
+    expect(f.find((x) => x.id === "spirit")?.detail).toContain("reserve 70 more Spirit");
+    expect(f.map((x) => x.id)).not.toContain("pool");
+    expect(f.find((x) => x.id === "spirit")?.detail).toContain("missing campaign rewards");
+    // Still in the campaign: the rewards may really be missing.
+    expect(checkBuild({ ...poe2, SpiritUnreserved: 0 }, 40, "poe2").map((x) => x.id)).not.toContain("quest-rewards");
+    expect(checkBuild({ ...poe2, QuestRewardsMissing: 2 }, 90, "poe2").map((x) => x.id)).not.toContain("quest-rewards");
+  });
+
+  it("doesn't warn a Chaos Inoculation build about chaos resistance", () => {
+    const { ChaosMaximumHitTaken: _, ...ci } = { ...covered, Life: 1, ChaosResist: -21 };
+    expect(checkBuild(ci, 90).map((x) => x.id)).not.toContain("res-Chaos");
+  });
+
   it("lists what an item swap adds and removes", () => {
     const before = checkBuild(covered, 95);
     const after = checkBuild({ ...covered, Int: 111, LightningMaximumHitTaken: 12000 }, 95);

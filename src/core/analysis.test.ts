@@ -54,4 +54,12 @@ describe("analysis advice", () => {
     expect(advice.unobtainable).toEqual(["Awakened Gone"]);
     expect(supportAdvice(supports).better.map((b) => b.name)).toEqual(["Awakened Gone", "Sold"]);
   });
+
+  it("prices only PoE2's lineage supports: the others are cut from uncut gems, so no price doesn't rule them out", () => {
+    const candidate = (name: string, lineage: boolean) => ({ name, level: 1, stats: { CombinedDPS: 1200 }, lineage });
+    const supports = { baseDps: 1000, current: [], replacing: "A", candidates: [candidate("Cut", false), candidate("Lineage", true), candidate("Unsold", true)] };
+    const advice = supportAdvice(supports, 5, (name) => (name === "Lineage" ? { chaos: 750, thin: false } : null));
+    expect(advice.better.map((b) => [b.name, b.price?.chaos])).toEqual([["Cut", undefined], ["Lineage", 750]]);
+    expect(advice.unobtainable).toEqual(["Unsold"]);
+  });
 });

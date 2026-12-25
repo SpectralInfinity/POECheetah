@@ -3,7 +3,7 @@ mod account;
 use std::path::Path;
 use std::sync::OnceLock;
 
-use pob_engine::{Analysis, BuildStats, Compared, Engine, ItemTrial, Mode, Passives, RareSearch, StatWeight, Upgrades};
+use pob_engine::{Analysis, BuildStats, Compared, Engine, Game, ItemTrial, Mode, Passives, RareSearch, StatWeight, Upgrades};
 use tauri::Manager;
 use tauri_plugin_sql::{Migration, MigrationKind};
 
@@ -34,33 +34,45 @@ pub fn migrations() -> Vec<Migration> {
     ]
 }
 
-/// Path of Building, started once (it takes a few seconds) and kept running.
-static ENGINE: OnceLock<Result<Engine, String>> = OnceLock::new();
+/// Each game's Path of Building, started once when first needed (it takes a
+/// few seconds and some hundred MB) and kept running.
+static POE1_ENGINE: OnceLock<Result<Engine, String>> = OnceLock::new();
+static POE2_ENGINE: OnceLock<Result<Engine, String>> = OnceLock::new();
 
-fn engine(app: &tauri::AppHandle) -> Result<&'static Engine, String> {
-    ENGINE
-        .get_or_init(|| {
-            let dir = app
-                .path()
-                .resource_dir()
-                .map_err(|e| format!("Could not find the app's files: {e}"))?
-                .join("pob");
-            Engine::start(&dir)
-        })
-        .as_ref()
-        .map_err(Clone::clone)
+fn pob_dir(app: &tauri::AppHandle, game: Game) -> Result<std::path::PathBuf, String> {
+    app.path()
+        .resource_dir()
+        .map(|dir| dir.join(game.pob_folder()))
+        .map_err(|e| format!("Could not find the app's files: {e}"))
 }
 
-/// The bundled Path of Building release (e.g. "v2.68.1"), read without starting it.
+fn engine(app: &tauri::AppHandle, game: Game) -> Result<&'static Engine, String> {
+    match game {
+        Game::Poe1 => &POE1_ENGINE,
+        Game::Poe2 => &POE2_ENGINE,
+    }
+    .get_or_init(|| Engine::start(&pob_dir(app, game)?))
+    .as_ref()
+    .map_err(Clone::clone)
+}
+
+/// The engine for a build's own game.
+fn engine_for(app: &tauri::AppHandle, xml: &str) -> Result<&'static Engine, String> {
+    engine(app, Game::of_build(xml))
+}
+
+/// Starts a game's Path of Building in the background, so the first calculation is quick.
 #[tauri::command]
-fn pob_version(app: tauri::AppHandle) -> Result<String, String> {
-    let file = app
-        .path()
-        .resource_dir()
-        .map_err(|e| format!("Could not find the app's files: {e}"))?
-        .join("pob")
-        .join("VERSION");
-    std::fs::read_to_string(file)
+fn pob_warm(app: tauri::AppHandle, game: Game) {
+    std::thread::spawn(move || {
+        let _ = engine(&app, game);
+    });
+}
+
+/// The bundled Path of Building release for a game (e.g. "v2.68.1"), read without starting it.
+#[tauri::command]
+fn pob_version(app: tauri::AppHandle, game: Game) -> Result<String, String> {
+    std::fs::read_to_string(pob_dir(&app, game)?.join("VERSION"))
         .map(|v| v.trim().to_string())
         .map_err(|e| format!("Could not read the bundled Path of Building version: {e}"))
 }
@@ -68,7 +80,7 @@ fn pob_version(app: tauri::AppHandle) -> Result<String, String> {
 /// Calculates a build (PoB XML from a decoded PoB code) with Path of Building.
 #[tauri::command]
 async fn pob_calculate(app: tauri::AppHandle, xml: String) -> Result<BuildStats, String> {
-    tauri::async_runtime::spawn_blocking(move || engine(&app)?.load_build(&xml))
+    tauri::async_runtime::spawn_blocking(move || engine_for(&app, &xml)?.load_build(&xml))
         .await
         .map_err(|e| format!("Path of Building stopped: {e}"))?
 }
@@ -77,7 +89,7 @@ async fn pob_calculate(app: tauri::AppHandle, xml: String) -> Result<BuildStats,
 /// site) in each slot it fits, with the config in `mode` (item check).
 #[tauri::command]
 async fn pob_try_item(app: tauri::AppHandle, xml: String, item: String, mode: Mode) -> Result<ItemTrial, String> {
-    tauri::async_runtime::spawn_blocking(move || engine(&app)?.try_item(&xml, &item, mode))
+    tauri::async_runtime::spawn_blocking(move || engine_for(&app, &xml)?.try_item(&xml, &item, mode))
         .await
         .map_err(|e| format!("Path of Building stopped: {e}"))?
 }
@@ -86,7 +98,7 @@ async fn pob_try_item(app: tauri::AppHandle, xml: String, item: String, mode: Mo
 /// supports ranked with the config in `mode`.
 #[tauri::command]
 async fn pob_analyse(app: tauri::AppHandle, xml: String, mode: Mode) -> Result<Analysis, String> {
-    tauri::async_runtime::spawn_blocking(move || engine(&app)?.analyse(&xml, mode))
+    tauri::async_runtime::spawn_blocking(move || engine_for(&app, &xml)?.analyse(&xml, mode))
         .await
         .map_err(|e| format!("Path of Building stopped: {e}"))?
 }
@@ -94,7 +106,7 @@ async fn pob_analyse(app: tauri::AppHandle, xml: String, mode: Mode) -> Result<A
 /// Every passive worth taking next, calculated with its path (passive advisor).
 #[tauri::command]
 async fn pob_passives(app: tauri::AppHandle, xml: String, mode: Mode) -> Result<Passives, String> {
-    tauri::async_runtime::spawn_blocking(move || engine(&app)?.passives(&xml, mode))
+    tauri::async_runtime::spawn_blocking(move || engine_for(&app, &xml)?.passives(&xml, mode))
         .await
         .map_err(|e| format!("Path of Building stopped: {e}"))?
 }
@@ -102,7 +114,7 @@ async fn pob_passives(app: tauri::AppHandle, xml: String, mode: Mode) -> Result<
 /// Unique items (names from poe.ninja) tried in every slot, and flask mods (item upgrade advisor).
 #[tauri::command]
 async fn pob_upgrades(app: tauri::AppHandle, xml: String, mode: Mode, uniques: Vec<String>) -> Result<Upgrades, String> {
-    tauri::async_runtime::spawn_blocking(move || engine(&app)?.upgrades(&xml, mode, &uniques))
+    tauri::async_runtime::spawn_blocking(move || engine_for(&app, &xml)?.upgrades(&xml, mode, &uniques))
         .await
         .map_err(|e| format!("Path of Building stopped: {e}"))?
 }
@@ -116,7 +128,7 @@ async fn pob_rare_search(
     slot: String,
     weights: Vec<StatWeight>,
 ) -> Result<RareSearch, String> {
-    tauri::async_runtime::spawn_blocking(move || engine(&app)?.rare_search(&xml, mode, &slot, &weights))
+    tauri::async_runtime::spawn_blocking(move || engine_for(&app, &xml)?.rare_search(&xml, mode, &slot, &weights))
         .await
         .map_err(|e| format!("Path of Building stopped: {e}"))?
 }
@@ -124,7 +136,7 @@ async fn pob_rare_search(
 /// A build's numbers with the config in `mode`, the main skill in part `skill_part` if given (build comparison).
 #[tauri::command]
 async fn pob_calculate_mode(app: tauri::AppHandle, xml: String, mode: Mode, skill_part: Option<u32>) -> Result<Compared, String> {
-    tauri::async_runtime::spawn_blocking(move || engine(&app)?.calculate(&xml, mode, skill_part))
+    tauri::async_runtime::spawn_blocking(move || engine_for(&app, &xml)?.calculate(&xml, mode, skill_part))
         .await
         .map_err(|e| format!("Path of Building stopped: {e}"))?
 }
@@ -138,7 +150,12 @@ async fn pob_compare(
     mode: Mode,
     target_skill_part: Option<u32>,
 ) -> Result<Compared, String> {
-    tauri::async_runtime::spawn_blocking(move || engine(&app)?.compare(&xml, &target, mode, target_skill_part))
+    tauri::async_runtime::spawn_blocking(move || {
+        if Game::of_build(&xml) != Game::of_build(&target) {
+            return Err("Those builds are for different games: compare a PoE1 build with PoE1 builds and a PoE2 build with PoE2 builds.".into());
+        }
+        engine_for(&app, &xml)?.compare(&xml, &target, mode, target_skill_part)
+    })
         .await
         .map_err(|e| format!("Path of Building stopped: {e}"))?
 }
@@ -146,7 +163,7 @@ async fn pob_compare(
 /// The build with each set of modifier lines added (3.30 Wickerman body parts).
 #[tauri::command]
 async fn pob_mod_sets(app: tauri::AppHandle, xml: String, mode: Mode, sets: Vec<Vec<String>>) -> Result<Compared, String> {
-    tauri::async_runtime::spawn_blocking(move || engine(&app)?.mod_sets(&xml, mode, &sets))
+    tauri::async_runtime::spawn_blocking(move || engine_for(&app, &xml)?.mod_sets(&xml, mode, &sets))
         .await
         .map_err(|e| format!("Path of Building stopped: {e}"))?
 }
@@ -154,7 +171,7 @@ async fn pob_mod_sets(app: tauri::AppHandle, xml: String, mode: Mode, sets: Vec<
 /// The build audit: charges, conditions, stance, flasks and PoB's warnings.
 #[tauri::command]
 async fn pob_audit(app: tauri::AppHandle, xml: String) -> Result<Compared, String> {
-    tauri::async_runtime::spawn_blocking(move || engine(&app)?.audit(&xml))
+    tauri::async_runtime::spawn_blocking(move || engine_for(&app, &xml)?.audit(&xml))
         .await
         .map_err(|e| format!("Path of Building stopped: {e}"))?
 }
@@ -162,7 +179,7 @@ async fn pob_audit(app: tauri::AppHandle, xml: String) -> Result<Compared, Strin
 /// The build against changed enemies or conditions on the player (3.30 Fates).
 #[tauri::command]
 async fn pob_trials(app: tauri::AppHandle, xml: String, mode: Mode, shared: serde_json::Value, trials: serde_json::Value) -> Result<Compared, String> {
-    tauri::async_runtime::spawn_blocking(move || engine(&app)?.trials(&xml, mode, &shared, &trials))
+    tauri::async_runtime::spawn_blocking(move || engine_for(&app, &xml)?.trials(&xml, mode, &shared, &trials))
         .await
         .map_err(|e| format!("Path of Building stopped: {e}"))?
 }
@@ -170,7 +187,7 @@ async fn pob_trials(app: tauri::AppHandle, xml: String, mode: Mode, shared: serd
 /// Endgame readiness: maps, PoB's boss skills, red map mods and a copied map (design doc §3.15).
 #[tauri::command]
 async fn pob_readiness(app: tauri::AppHandle, xml: String, map_text: Option<String>) -> Result<Compared, String> {
-    tauri::async_runtime::spawn_blocking(move || engine(&app)?.readiness(&xml, map_text.as_deref()))
+    tauri::async_runtime::spawn_blocking(move || engine_for(&app, &xml)?.readiness(&xml, map_text.as_deref()))
         .await
         .map_err(|e| format!("Path of Building stopped: {e}"))?
 }
@@ -178,7 +195,7 @@ async fn pob_readiness(app: tauri::AppHandle, xml: String, map_text: Option<Stri
 /// Build cleanup: dead passives and supports, cross-skill effects, every skill's cost (design doc §3.1, §3.9, §3.14).
 #[tauri::command]
 async fn pob_cleanup(app: tauri::AppHandle, xml: String, mode: Mode) -> Result<Compared, String> {
-    tauri::async_runtime::spawn_blocking(move || engine(&app)?.cleanup(&xml, mode))
+    tauri::async_runtime::spawn_blocking(move || engine_for(&app, &xml)?.cleanup(&xml, mode))
         .await
         .map_err(|e| format!("Path of Building stopped: {e}"))?
 }
@@ -186,7 +203,7 @@ async fn pob_cleanup(app: tauri::AppHandle, xml: String, mode: Mode) -> Result<C
 /// Link skill buffs and mercenary lines (3.30 Luminary; PoB has no mercenary actor).
 #[tauri::command]
 async fn pob_mercenary(app: tauri::AppHandle, xml: String) -> Result<Compared, String> {
-    tauri::async_runtime::spawn_blocking(move || engine(&app)?.mercenary(&xml))
+    tauri::async_runtime::spawn_blocking(move || engine_for(&app, &xml)?.mercenary(&xml))
         .await
         .map_err(|e| format!("Path of Building stopped: {e}"))?
 }
@@ -194,18 +211,22 @@ async fn pob_mercenary(app: tauri::AppHandle, xml: String) -> Result<Compared, S
 /// Every skill group's DPS when it is the main skill, and PoB's Full DPS.
 #[tauri::command]
 async fn pob_skills(app: tauri::AppHandle, xml: String) -> Result<Compared, String> {
-    tauri::async_runtime::spawn_blocking(move || engine(&app)?.skills(&xml))
+    tauri::async_runtime::spawn_blocking(move || engine_for(&app, &xml)?.skills(&xml))
         .await
         .map_err(|e| format!("Path of Building stopped: {e}"))?
 }
 
 /// Where the game keeps its log on Windows (standalone and Steam installs),
 /// for the run tracker (design doc §3.4).
-const LOG_CANDIDATES: [&str; 4] = [
+const LOG_CANDIDATES: [&str; 8] = [
     r"C:\Program Files (x86)\Grinding Gear Games\Path of Exile\logs\Client.txt",
     r"C:\Program Files\Grinding Gear Games\Path of Exile\logs\Client.txt",
     r"C:\Program Files (x86)\Steam\steamapps\common\Path of Exile\logs\Client.txt",
     r"C:\Program Files\Steam\steamapps\common\Path of Exile\logs\Client.txt",
+    r"C:\Program Files (x86)\Grinding Gear Games\Path of Exile 2\logs\Client.txt",
+    r"C:\Program Files\Grinding Gear Games\Path of Exile 2\logs\Client.txt",
+    r"C:\Program Files (x86)\Steam\steamapps\common\Path of Exile 2\logs\Client.txt",
+    r"C:\Program Files\Steam\steamapps\common\Path of Exile 2\logs\Client.txt",
 ];
 
 /// The usual places of the game's `Client.txt` that exist on this computer.
@@ -267,7 +288,8 @@ async fn log_read(path: String, from: Option<u64>, tail: Option<u64>) -> Result<
 
 /// Sites the app reads market data from (design doc §4): public pages only, no login.
 fn market_url_allowed(url: &str) -> bool {
-    url.starts_with("https://poe.ninja/poe1/api/")
+    // For PoE2 only the economy pages poe.ninja supports for other apps (its docs/api).
+    url.starts_with("https://poe.ninja/poe1/api/") || url.starts_with("https://poe.ninja/poe2/api/economy/")
 }
 
 /// Build links the app reads a PoB code from (design doc §3.0): pages that are
@@ -342,14 +364,6 @@ pub fn run() {
                 .add_migrations(DB_URL, migrations())
                 .build(),
         )
-        .setup(|app| {
-            // Start PoB in the background so the first calculation is quick.
-            let handle = app.handle().clone();
-            std::thread::spawn(move || {
-                let _ = engine(&handle);
-            });
-            Ok(())
-        })
         .invoke_handler(tauri::generate_handler![
             pob_calculate,
             pob_try_item,
@@ -367,6 +381,7 @@ pub fn run() {
             pob_cleanup,
             pob_mercenary,
             pob_version,
+            pob_warm,
             market_get,
             market_get_bytes,
             build_link_get,
@@ -440,6 +455,8 @@ mod tests {
             "https://poe.ninja/poe1/api/economy/stash/current/item/overview?league=Standard&type=SkillGem"
         ));
         assert!(market_url_allowed("https://poe.ninja/poe1/api/data/index-state"));
+        assert!(market_url_allowed("https://poe.ninja/poe2/api/economy/leagues"));
+        assert!(!market_url_allowed("https://poe.ninja/poe2/api/builds/x/character"));
         assert!(!market_url_allowed("https://www.pathofexile.com/character-window/get-stash-items"));
         assert!(!market_url_allowed("https://poe.ninja.example.com/poe1/api/"));
         assert!(!market_url_allowed("http://poe.ninja/poe1/api/data/index-state"));

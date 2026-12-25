@@ -1,8 +1,12 @@
 /**
  * Market data (design doc §3.2, §4): poe.ninja prices and the official trade
- * site's league list and search links. Prices are chaos orb equivalents.
+ * site's league list and search links. Prices are chaos orb equivalents, and
+ * exalted orb equivalents for PoE2 (its everyday currency).
  * Parsing only; fetching lives in the UI (`src/ui/market.ts`).
  */
+
+import { base64Url } from "./buildCode";
+import { GAMES, type Game } from "./game";
 
 /** One row of poe.ninja's `itemoverview` (uniques, gems). Fields it may omit are optional. */
 export interface NinjaItemLine {
@@ -69,6 +73,7 @@ export const divinePrice = (lines: NinjaCurrencyLine[]) =>
 
 /** A price the advisor shows, with how sure it is. */
 export interface Price {
+  /** In chaos orbs; for a PoE2 build in exalted orbs (`GAMES[game].currency`). */
   chaos: number;
   /** Few listings: the price may be off. */
   thin: boolean;
@@ -147,17 +152,31 @@ export function gemPrice(lines: NinjaItemLine[], name: string, level: number): P
 /** A support gem's market name: PoB says "Unbound Ailments", poe.ninja and the trade site "Unbound Ailments Support". */
 export const supportName = (name: string) => (/ Support$/.test(name) ? name : `${name} Support`);
 
-/** "40c", "0.5c" or, with a divine price, "3.5 div". */
-export function formatPrice(chaos: number, divine: number | null): string {
+/** "40c", "0.5c" ("40 ex" in PoE2) or, with a divine price, "3.5 div". */
+export function formatPrice(chaos: number, divine: number | null, game: Game = "poe1"): string {
+  const { unit } = GAMES[game].currency;
   if (divine && chaos >= divine) return `${(chaos / divine).toFixed(chaos >= divine * 10 ? 0 : 1)} div`;
-  if (chaos >= 10) return `${Math.round(chaos)}c`;
-  return `${Math.round(chaos * 10) / 10}c`;
+  if (chaos >= 10) return `${Math.round(chaos)}${unit}`;
+  return `${Math.round(chaos * 10) / 10}${unit}`;
 }
 
 /** The trade site's search page for a query (`{ query, sort }`), opened in the browser. */
 export function tradeSearchUrl(league: string, query: unknown): string {
   const q = typeof query === "string" ? query : JSON.stringify(query);
   return `https://www.pathofexile.com/trade/search/${encodeURIComponent(league)}?q=${encodeURIComponent(q)}`;
+}
+
+/**
+ * The trade site's address for a query, for either game. PoE2's trade site takes
+ * the bare query (no sort order) gzipped in the path, as Path of Building for
+ * PoE2 links to it.
+ */
+export async function tradeUrl(game: Game, league: string, query: string | { query: object }): Promise<string> {
+  if (game === "poe1") return tradeSearchUrl(league, query);
+  const search = typeof query === "string" ? JSON.parse(query) : query;
+  const stream = new Blob([JSON.stringify(search.query ?? search)]).stream().pipeThrough(new CompressionStream("gzip"));
+  const packed = base64Url(new Uint8Array(await new Response(stream).arrayBuffer()));
+  return `https://www.pathofexile.com/trade2/search/poe2/${encodeURIComponent(league)}/${packed}`;
 }
 
 /** Trade search for a unique by name and base, instant buyout or in person, cheapest first. */
@@ -167,6 +186,12 @@ export function uniqueQuery(name: string, base: string) {
     sort: { price: "asc" },
   };
 }
+
+/** Trade search for a PoE2 lineage support, cheapest first. */
+export const lineageQuery = (name: string) => ({
+  query: { status: { option: "available" }, type: name, stats: [{ type: "and", filters: [] }] },
+  sort: { price: "asc" },
+});
 
 /** Trade search for an uncorrupted support gem of at least `level`, cheapest first. */
 export function gemQuery(name: string, level: number) {
@@ -181,4 +206,69 @@ export function gemQuery(name: string, level: number) {
     },
     sort: { price: "asc" },
   };
+}
+
+// --- PoE2 (design doc §3.17) ---------------------------------------------------------
+// The economy pages poe.ninja supports for other apps (https://poe.ninja/docs/api).
+
+const NINJA_POE2 = "https://poe.ninja/poe2/api/economy";
+export const NINJA_POE2_LEAGUES_URL = `${NINJA_POE2}/leagues`;
+export const ninjaPoe2ItemsUrl = (leagueId: string, type: string) =>
+  `${NINJA_POE2}/stash/current/item/overview?league=${encodeURIComponent(leagueId)}&type=${type}`;
+export const ninjaPoe2ExchangeUrl = (leagueId: string, type: string) =>
+  `${NINJA_POE2}/exchange/current/overview?league=${encodeURIComponent(leagueId)}&type=${type}`;
+export const POE2_UNIQUE_TYPES = ["UniqueWeapons", "UniqueArmours", "UniqueAccessories", "UniqueFlasks", "UniqueCharms", "UniqueJewels"] as const;
+
+export interface Poe2League {
+  /** What poe.ninja's other pages want. */
+  id: string;
+  /** What players and the trade site call it. */
+  name: string;
+}
+
+/** poe.ninja's PoE2 leagues, the current challenge league first. */
+export function parsePoe2Leagues(json: unknown): Poe2League[] {
+  if (!Array.isArray(json)) throw new Error("poe.ninja sent something unexpected (no PoE2 league list)");
+  return json.filter((l): l is Poe2League => typeof l?.id === "string" && typeof l?.name === "string");
+}
+
+/** How to turn poe.ninja's PoE2 values, which are in the league's own reference currency, into exalted orbs. */
+export interface Poe2Rates {
+  /** Exalted orbs per unit of the reference currency. */
+  exalted: number;
+  /** Exalted orbs per divine orb. */
+  divine: number | null;
+}
+
+export function parsePoe2Rates(json: unknown): Poe2Rates {
+  const core = (json as { core?: { primary?: string; rates?: Record<string, number> } })?.core;
+  // `rates` counts how much of each currency one unit of the reference currency buys.
+  const rate = (id: string) => (core?.primary === id ? 1 : core?.rates?.[id]);
+  const exalted = rate("exalted");
+  if (!exalted) throw new Error("poe.ninja sent no exalted orb rate for this league");
+  const divine = rate("divine");
+  return { exalted, divine: divine ? exalted / divine : null };
+}
+
+/** PoE2 unique prices in exalted orbs. Corrupted listings are left out: their mods vary. */
+export function parsePoe2Items(json: unknown, rates: Poe2Rates): NinjaItemLine[] {
+  const lines = (json as { lines?: unknown })?.lines;
+  if (!Array.isArray(lines)) throw new Error("poe.ninja sent something unexpected (no price list)");
+  return lines
+    .filter((l) => typeof l?.name === "string" && typeof l?.primaryValue === "number" && !l.corrupted)
+    .map((l) => ({ name: l.name, baseType: l.baseType, listingCount: l.listingCount, chaosValue: l.primaryValue * rates.exalted }));
+}
+
+/** PoE2 currency exchange prices (e.g. lineage supports) by item name, in exalted orbs. */
+export function parsePoe2Exchange(json: unknown, rates: Poe2Rates): Map<string, number> {
+  type Named = { id: string; name: string };
+  const d = json as { core?: { items?: Named[] }; items?: Named[]; lines?: { id: string; primaryValue: number }[] };
+  if (!Array.isArray(d?.lines)) throw new Error("poe.ninja sent something unexpected (no price list)");
+  const names = new Map([...(d.core?.items ?? []), ...(d.items ?? [])].map((i) => [i.id, i.name]));
+  const out = new Map<string, number>();
+  for (const l of d.lines) {
+    const name = names.get(l.id);
+    if (name && l.primaryValue > 0) out.set(name, l.primaryValue * rates.exalted);
+  }
+  return out;
 }

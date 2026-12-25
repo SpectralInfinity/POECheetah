@@ -39,8 +39,10 @@ export function patchImpact(
   return { from, to, changes, skillChange, text };
 }
 
-/** Saved builds whose latest numbers came from another Path of Building than the bundled one. */
-export function outdated<T extends { latest: { stats: Stats | null; pobVersion: string | null } }>(builds: T[], bundled: string | null): T[] {
-  if (!bundled) return [];
-  return builds.filter((b) => b.latest.stats !== null && b.latest.pobVersion !== bundled);
+/** Saved builds whose latest numbers came from another Path of Building than the one bundled for their game. */
+export function outdated<T extends { latest: { stats: Stats | null; pobVersion: string | null } }>(builds: T[], bundledFor: (build: T) => string | null): T[] {
+  return builds.filter((b) => {
+    const bundled = bundledFor(b);
+    return bundled !== null && b.latest.stats !== null && b.latest.pobVersion !== bundled;
+  });
 }
