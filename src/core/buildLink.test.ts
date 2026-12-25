@@ -22,6 +22,11 @@ describe("build links", () => {
     expect(readBuildLink("https://poe.ninja/poe1/builds/testleague")).toBeNull();
   });
 
+  it("knows a PoE2 poe.ninja character page, whose code it can't read", () => {
+    expect(readBuildLink("https://poe.ninja/poe2/builds/testleague/character/Some-Account/Trapper")).toEqual({ kind: "ninja-poe2" });
+    expect(readBuildLink("https://poe.ninja/poe2/economy/testleague/currency")).toBeNull();
+  });
+
   it("ignores codes and other sites", () => {
     expect(readBuildLink("eNrtfWtz2sqy6Of8iik")).toBeNull();
     expect(readBuildLink("https://maxroll.gg/poe/planner/abc")).toBeNull();

@@ -81,6 +81,21 @@
 
 ## Session notes
 
+- **Review bug fixes (2026-12-25, v0.21.1):** ten bugs from a code and UX review,
+  each with a test. Numbers: the uber row in "Honest DPS" now clears the
+  assumptions like the Bossing goal (Reliquarian 1.67M → 881k, Goratha 32.0k →
+  27.9k); Recalculate no longer stores another tier's stats as the build's
+  (stats already overwritten are right again after one more Recalculate);
+  earnings leave out hours away and count maps only against their own play
+  session; GGG's rate limit is counted down as its windows pass; a build whose
+  main skill deals no damage gets advice by effective HP under every goal, and
+  readiness says it can't judge the damage. State: a deleted build's tier and
+  Wickerman parts don't pass to the next build; the item check keeps its text
+  and checks again on a tier change, and clears the old answer on an error;
+  the pop-out uses the main window's league; a tier PoB can't calculate shows
+  the error with "Try again"; "Save new version" keeps a code it couldn't save.
+  React components now have tests (`src/ui/*.test.tsx`, jsdom).
+
 - **0:** Stack and CI copied from Dancing Cabbage (same versions). The
   installer is the CI run's `poecheetah-windows-<sha>` artifact (unsigned:
   SmartScreen warns). The Rust shell is only checked in CI: this Linux
@@ -444,6 +459,19 @@
   Exposure", elemental reflect and Elemental Weakness says skip for all
   three Righteous Fire builds.
 
+- **Map search text (§3.17, built 2026-12-25, held until PoE2 support is
+  in):** not a session row; from the ExileMCP review. On the test builds (as the
+  app calculates them): Goratha's build avoids 8 mods in 42 characters
+  (`"!ster ch|with el|o all m|annot r|less re"`), the poison Reliquarian 8
+  (among them "chance to avoid Poison", −46% DPS), the
+  Luminary 1. Not checked: the text in the game itself.
+
+- **PoE2 support (§3.18, built 2026-12-25 as v0.22.0):** not a session row; owner's
+  request. The owner's Null Trap export and a made-up Stormweaver run through
+  every panel shown for PoE2. Also fixed: Chaos Inoculation builds were warned
+  about chaos resistance. Check once in the installed app: PoE2 prices load, a
+  trade link opens the right search, and the run tracker sees PoE2 areas.
+
 ## Usage log (claude.ai → Settings → Usage)
 
 | Date | Session | Window before → after | Weekly before → after | Notes |
@@ -459,3 +487,4 @@
 | 2026-11-03 – 11-07 | 8, 9, 10 (part 1). Run tracker and overlay; earnings; 3.30 prep and the Wickerman | not recorded | not recorded | Same long conversation; the owner didn't log these |
 | 2026-11-18 | 11. PoB 3.30 (v2.68.1), build tiers, main skill, Righteous Fire and mana checks | ? → 69% | ? → 29% | Same conversation, after a weekly reset; includes the 3.30 patch-note and build research, the GitHub storage investigation, and the release |
 | 2026-11-18 – 11-28 | 10 (parts 2, 3), patch impact; roadmap rows 12–13 | ? → 69% | (weekly reset) → 13% | Same conversation; Fates (v0.16.0), mercenaries (v0.17.0), patch impact (v0.18.0, released 2026-11-28); includes comparing three Fireball of Radiation builds with the engine (gem, passive and gear tests) that led to rows 12 and 13 |
+| 2026-12-25 | PoE2 support (v0.22.0) | not recorded | not recorded | Owner's request, alongside the bug fixes (v0.21.1) and the map search text |

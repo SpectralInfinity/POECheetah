@@ -7,10 +7,12 @@ import type { Calculated, CompareResult } from "../core/compare";
 import type { Mode } from "../core/goals";
 import type { ItemTrial } from "../core/itemCheck";
 import type { PassiveCandidate, PassiveResult } from "../core/passives";
+import type { MapModsResult } from "../core/mapSearch";
 import type { ReadinessResult } from "../core/readiness";
 import type { CleanupResult } from "../core/cleanup";
 import type { UniqueTrial, UpgradeResult } from "../core/upgrades";
 import type { Stats } from "../core/stats";
+import { gameOf, type Game } from "../core/game";
 import { isTauri } from "../data/db";
 
 export interface PobResult {
@@ -21,10 +23,15 @@ export interface PobResult {
   pobVersion?: string | null;
 }
 
-/** The bundled Path of Building release (e.g. "v2.68.1"), without starting it. */
-export async function bundledPobVersion(): Promise<string | null> {
+/** The bundled Path of Building release for a game (e.g. "v2.68.1"), without starting it. */
+export async function bundledPobVersion(game: Game): Promise<string | null> {
   if (!isTauri()) return "preview";
-  return invoke<string>("pob_version");
+  return invoke<string>("pob_version", { game });
+}
+
+/** Starts a game's Path of Building in the background (it takes a few seconds). */
+export function warmPob(game: Game): void {
+  if (isTauri()) invoke("pob_warm", { game }).catch(() => {});
 }
 
 /** Calculates build XML with the Path of Building engine in the Rust shell. */
@@ -131,6 +138,12 @@ export async function readinessCheck(xml: string, mapText?: string): Promise<Rea
   return invoke<ReadinessResult>("pob_readiness", { xml, mapText: mapText || null });
 }
 
+/** Every map mod PoB calculates, one at a time on the build (design doc §3.17). */
+export async function mapModsCheck(xml: string): Promise<MapModsResult> {
+  if (!isTauri()) return previewMapMods(xml);
+  return invoke<MapModsResult>("pob_map_mods", { xml });
+}
+
 /** Build cleanup (design doc §3.1, §3.9, §3.14 item 8): passives and supports that do nothing, cross-skill effects, skill costs. */
 export async function cleanupCheck(xml: string, mode: Mode): Promise<CleanupResult> {
   if (!isTauri()) return previewCleanup(xml);
@@ -160,6 +173,7 @@ function previewResult(xml: string): PobResult {
       Evasion: 1453,
       EffectiveBlockChance: 47,
       EffectiveSpellSuppressionChance: 100,
+      ...(gameOf(xml) === "poe2" ? { Spirit: 160, DeflectChance: 34, QuestRewardsMissing: 0 } : {}),
       FireResist: 90,
       FireResistOverCap: 27,
       ColdResist: -50,
@@ -210,11 +224,13 @@ function previewAnalysis(xml: string): Analysis {
     cleared: ["Is the enemy Ignited?", "Is the enemy Chilled?", "# of Withered Stacks: 15"],
     enemyIsBoss: "Guardian/Pinnacle Boss",
     uber: scaled(0.3),
-    pantheonMajor: {
-      current: "Lunaris",
-      options: [god("Lunaris", configured.TotalEHP), god("Solaris", configured.TotalEHP * 0.91)],
-    },
-    pantheonMinor: { current: "Ryslatha", options: [god("Gruthkul", configured.TotalEHP), god("Yugul", configured.TotalEHP)] },
+    ...(gameOf(xml) === "poe1" && {
+      pantheonMajor: {
+        current: "Lunaris",
+        options: [god("Lunaris", configured.TotalEHP), god("Solaris", configured.TotalEHP * 0.91)],
+      },
+      pantheonMinor: { current: "Ryslatha", options: [god("Gruthkul", configured.TotalEHP), god("Yugul", configured.TotalEHP)] },
+    }),
     supports: {
       baseDps: configured.CombinedDPS,
       current: [
@@ -555,6 +571,22 @@ function previewReadiness(xml: string, mapText?: string): ReadinessResult {
           base: at(1.4),
         }
       : null,
+  };
+}
+
+/** Sample map mods on the same build. */
+function previewMapMods(xml: string): MapModsResult {
+  const base = previewReadiness(xml).mapping;
+  const mod = (key: string, line: string, extra: Stats = {}) => ({ key, lines: [line], stats: { ...base, ...extra } });
+  return {
+    base,
+    mods: [
+      mod("of Smothering", "Players have %d%% less Recovery Rate of Life and Energy Shield", { NetLifeRegen: -120 }),
+      mod("of Exposure", "Players have minus (%d to %d)%% to all maximum Resistances", { NetLifeRegen: -40, FireMaximumHitTaken: 31_000 }),
+      mod("of Stasis", "Players cannot Regenerate Life, Mana or Energy Shield", { NetLifeRegen: -480 }),
+      mod("Savage", "(%d to %d)%% increased Monster Damage", { PhysicalMaximumHitTaken: 12_000, TotalEHP: 37_000 }),
+      mod("Hexproof", "Monsters are Hexproof"),
+    ],
   };
 }
 

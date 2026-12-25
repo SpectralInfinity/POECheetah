@@ -28,7 +28,7 @@ const code = (path: string) =>
 
 /** App source: TypeScript under src/, without tests and fixtures. */
 const appSource = () =>
-  filesUnder("src", [".ts", ".tsx"]).filter((f) => !f.endsWith(".test.ts") && !f.includes("__fixtures__"));
+  filesUnder("src", [".ts", ".tsx"]).filter((f) => !/\.test\.tsx?$/.test(f) && !f.includes("__fixtures__"));
 
 /** League names and ids as poe.ninja lists them, from the fixture, plus the permanent leagues. */
 function leagueNames(): Set<string> {
@@ -41,7 +41,7 @@ function leagueNames(): Set<string> {
       Object.values(o).forEach(walk);
     }
   };
-  walk(JSON.parse(read("src/core/__fixtures__/ninja-index-state.json")));
+  for (const f of ["ninja-index-state", "ninja-poe2-leagues"]) walk(JSON.parse(read(`src/core/__fixtures__/${f}.json`)));
   return names;
 }
 

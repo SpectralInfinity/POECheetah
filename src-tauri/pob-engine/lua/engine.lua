@@ -15,9 +15,21 @@ local function resolve(path)
 	end
 	return srcDir .. path
 end
-local rawLoadfile, rawDofile, rawOpen, rawLines = loadfile, dofile, io.open, io.lines
-function loadfile(path, ...) return rawLoadfile(resolve(path), ...) end
-function dofile(path) return rawDofile(resolve(path)) end
+local rawLoadfile, rawOpen, rawLines = loadfile, io.open, io.lines
+-- PoB's entry scripts start with a "#@" line for its own launcher. LuaJIT only
+-- skips a first line that starts with "#!", so load those files without it.
+function loadfile(path, ...)
+	local file = path and rawOpen(resolve(path), "rb")
+	if file and file:read(1) == "#" then
+		file:read("*l")
+		local text = "\n" .. file:read("*a")
+		file:close()
+		return loadstring(text, "@" .. resolve(path))
+	end
+	if file then file:close() end
+	return rawLoadfile(resolve(path), ...)
+end
+function dofile(path) return assert(loadfile(path))() end
 io.open = function(path, ...) return rawOpen(resolve(path), ...) end
 io.lines = function(path, ...)
 	if path == nil then return rawLines() end
@@ -62,6 +74,10 @@ if not mainObject or mainObject.promptMsg then
 	error(tostring(mainObject and mainObject.promptMsg or table.concat(messages, "\n")), 0)
 end
 
+-- The same engine runs either game's Path of Building: PoE1's, or the PoE2 fork
+-- (src-tauri/pob2). They share their structure; what differs is asked for here.
+local poe2 = (APP_NAME or ""):find("PoE2", 1, true) ~= nil
+
 local api = {}
 
 local function mainSkillName()
@@ -95,6 +111,12 @@ local function withMinions(stats, output)
 		stats.MinionDamage = 1
 	end
 	return stats
+end
+
+--- The weapon set in use (PoE2 can have a third).
+local function activeWeaponSet()
+	local set = build.itemsTab.activeItemSet
+	return set.weaponSet or (set.useSecondWeaponSet and 2 or 1)
 end
 
 local function numericStats(output)
@@ -159,9 +181,35 @@ local pobVersion = (function()
 	return v
 end)()
 
+--- PoE2's Path of Building keeps the campaign's permanent rewards (Spirit,
+--- resistances, life) as tree nodes that have to be allocated; codes from
+--- before v0.27 lack them. How many aren't; nil for PoE1.
+local function questRewardsMissing()
+	if not poe2 then return nil end
+	local missing = 0
+	for _, node in pairs(build.spec.nodes) do
+		if node.isQuestReward and not node.alloc then missing = missing + 1 end
+	end
+	return missing
+end
+
+--- PoE2: passives with a choice of effects where the code doesn't say which was
+--- picked. PoB then counts every option at once, even ones that exclude each
+--- other. How many there are; nil for PoE1.
+local function choicesMissing()
+	if not poe2 then return nil end
+	local missing = 0
+	for id, node in pairs(build.spec.allocNodes) do
+		if node.isMultipleChoiceVariant and not build.spec.hashOverrides[id] then missing = missing + 1 end
+	end
+	return missing
+end
+
 function api.loadBuild(xmlText)
 	load(xmlText)
 	local stats = numericStats(build.calcsTab.mainOutput)
+	stats.QuestRewardsMissing = questRewardsMissing()
+	stats.ChoicesMissing = choicesMissing()
 	stats.MinionMissing = minionMissing()
 	return { stats = stats, mainSkill = mainSkillName(), messages = messages, pobVersion = pobVersion }
 end
@@ -181,7 +229,7 @@ function api.tryItem(xmlText, itemText, mode)
 		local itemsTab = build.itemsTab
 		itemsTab:UpdateSockets()
 		local calcFunc, calcBase = build.calcsTab:GetMiscCalculator()
-		local weaponSet = itemsTab.activeItemSet.useSecondWeaponSet and 2 or 1
+		local weaponSet = activeWeaponSet()
 		local slots = {}
 		for slotName, slot in pairs(itemsTab.slots) do
 			if itemsTab:IsItemValidForSlot(item, slotName) and not slot.inactive
@@ -325,7 +373,10 @@ local function rankSupports(maxCandidates)
 			gem.quality = 0
 			recalc()
 			local out = build.calcsTab.mainOutput
-			candidates[#candidates + 1] = { name = gemData.name, level = gem.level, stats = pick(out, SCORE_KEYS) }
+			local candidate = { name = gemData.name, level = gem.level, stats = pick(out, SCORE_KEYS) }
+			-- PoE2: lineage supports are traded; the others are cut from uncut gems.
+			if poe2 then candidate.lineage = effect.isLineage == true end
+			candidates[#candidates + 1] = candidate
 		end
 	end
 	gem.gemId, gem.skillId, gem.level, gem.quality = saved.gemId, saved.skillId, saved.level, saved.quality
@@ -340,8 +391,10 @@ local function rankSupports(maxCandidates)
 	return { baseDps = base, current = values, replacing = weakest.name, candidates = top }
 end
 
+--- Each pantheon god's stats; nil in PoE2, which has no pantheon.
 local function rankPantheon(original, var)
 	local opt = findOption(var)
+	if not opt then return nil end
 	local results = {}
 	for _, entry in ipairs(opt.list) do
 		if entry.val ~= "None" then
@@ -411,7 +464,7 @@ function api.analyse(xmlText, mode)
 
 		local bossOpt = findOption("enemyIsBoss")
 		local bossNow = original.enemyIsBoss or bossOpt.list[bossOpt.defaultIndex].val
-		local uber = withConfig(original, { enemyIsBoss = "Uber" }, numericStats)
+		local uber = withConfig(original, modeChanges(original, "boss"), numericStats)
 
 		local major = rankPantheon(original, "pantheonMajorGod")
 		local minor = rankPantheon(original, "pantheonMinorGod")
@@ -495,7 +548,19 @@ passivesNow = function()
 	local spec = build.spec
 	local granted = build.calcsTab.mainEnv.grantedPassives
 	local calcFunc, calcBase = build.calcsTab:GetMiscCalculator()
-	local used, ascUsed = spec:CountAllocNodes()
+	local used, ascUsed, _, _, set1, set2, set3 = spec:CountAllocNodes()
+	if poe2 then
+		-- A weapon set point buys a passive in every set: only the fullest set costs points.
+		used = used - (set1 + set2 + set3 - math.max(set1, set2, set3))
+	end
+	--- PoE2 nodes that can't be chosen freely: campaign rewards, and nodes
+	--- another passive or class unlocks.
+	local function locked(node)
+		if not poe2 then return false end
+		return node.isQuestReward or node.isFreeAllocate
+			or (node.unlockConstraint and not build.treeTab.viewer:checkUnlockConstraints(build, node))
+			or (node.variantRequirement and not spec:IsNodeVariantVisible(node))
+	end
 	local candidates, swaps = array({}), array({})
 	local cache = {}
 
@@ -510,11 +575,14 @@ passivesNow = function()
 		local dist = node.pathDist or 1000
 		local eligible = not node.alloc and node.modKey ~= "" and not granted[node.id] and node.path
 			and dist >= 1 and node.type ~= "ClassStart" and node.type ~= "AscendClassStart" and node.type ~= "Socket"
+			and not locked(node)
 		if eligible and node.ascendancyName then
 			-- Ascendancy notables for the character's own ascendancy, within its free points.
-			if node.type == "Notable" and node.ascendancyName == spec.curAscendClassName and dist <= 8 - ascUsed then
+			-- One option of a PoE2 choice notable costs nothing beyond the notable itself.
+			local points = node.isMultipleChoiceOption and dist - 1 or dist
+			if node.type == "Notable" and node.ascendancyName == spec.curAscendClassName and points <= 8 - ascUsed then
 				local nodes, via = pathTo(node)
-				add(candidates, { id = node.id, kind = "ascendancy", name = node.dn, lines = nodeLines(node), points = dist, via = via },
+				add(candidates, { id = node.id, kind = "ascendancy", name = node.dn, lines = nodeLines(node), points = points, via = via },
 					{ addNodes = nodes })
 			end
 		elseif eligible and node.type == "Mastery" then
@@ -584,7 +652,7 @@ for _, key in ipairs(PASSIVE_KEYS) do ITEM_KEYS[#ITEM_KEYS + 1] = key end
 --- Equipment slots of the active weapon set that hold or can hold an item.
 local function activeSlots()
 	local itemsTab = build.itemsTab
-	local weaponSet = itemsTab.activeItemSet.useSecondWeaponSet and 2 or 1
+	local weaponSet = activeWeaponSet()
 	local slots = {}
 	for slotName, slot in pairs(itemsTab.slots) do
 		if not slot.inactive and (not slot.weaponSet or slot.weaponSet == weaponSet) and slot.shown() then
@@ -595,6 +663,7 @@ local function activeSlots()
 end
 
 local function linkCount(item)
+	if poe2 then return 0 end -- PoE2 gear has rune sockets, no links
 	local best, run, group = 0, 0, nil
 	for _, socket in ipairs(item and item.sockets or {}) do
 		if socket.group == group then run = run + 1 else run, group = 1, socket.group end
@@ -631,8 +700,10 @@ end
 --- For each flask slot holding a non-unique flask: the build with the same
 --- base and no mods (`plain`), and with each prefix and suffix alone (the best
 --- tier the character's level allows, best roll).
+--- PoE1 only: PoE2's life and mana flasks change nothing Path of Building ranks.
 local function rankFlasks(calcFunc, slots)
 	local results = array({})
+	if poe2 then return results end
 	local level = build.characterLevel
 	for slotName, slot in pairs(slots) do
 		local current = build.itemsTab.items[slot.selItemId]
@@ -1525,6 +1596,37 @@ function api.readiness(xmlText, mapText)
 		readyRun(original, {}, function() end)
 		return { mapping = mapping, pinnacle = pinnacle, uber = uber, bossSkills = bossSkills,
 			mapMods = mapMods, juiced = juiced, map = map }
+	end)
+end
+
+--- Every red map mod PoB calculates and each map curse, one at a time on the
+--- build in conservative mode, for the map search text (design doc §3.17):
+--- the lines each one has on a map (PoB's `%d` placeholders kept) and the
+--- build's stats with it.
+function api.mapMods(xmlText)
+	if xmlText ~= loadedXml then load(xmlText) end
+	return inMode("configured", function(original)
+		local cons = merged(conservativeChanges(original), { enemyIsBoss = "None" })
+		local stats = function(out) return pick(out, READY_KEYS) end
+		local base = readyRun(original, cons, stats)
+		local mods = array({})
+		for _, slot in ipairs({ "Prefix", "Suffix" }) do
+			for _, entry in ipairs(data.mapMods[slot]) do
+				local affix = data.mapMods.AffixData[entry.val]
+				if affix and affix.tooltipLines and not MAP_NOT_MODELLED[entry.val] then
+					local mod = { key = entry.val, slot = slot, modelled = true }
+					mods[#mods + 1] = { key = entry.val, lines = array({ unpack(affix.tooltipLines) }),
+						stats = readyRun(original, merged(cons, mapChanges({ mod }, 16)), stats) }
+				end
+			end
+		end
+		for _, name in ipairs({ "Elemental Weakness", "Enfeeble", "Temporal Chains", "Vulnerability" }) do
+			local mod = { curse = MAP_CURSES[name:lower()] }
+			mods[#mods + 1] = { key = "Cursed with " .. name, lines = array({ "Players are Cursed with " .. name }),
+				stats = readyRun(original, merged(cons, mapChanges({ mod }, 16)), stats) }
+		end
+		readyRun(original, {}, function() end)
+		return { base = base, mods = mods }
 	end)
 end
 

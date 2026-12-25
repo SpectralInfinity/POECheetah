@@ -4,20 +4,33 @@ import {
   divinePrice,
   ninjaCurrencyUrl,
   ninjaItemsUrl,
+  ninjaPoe2ExchangeUrl,
+  ninjaPoe2ItemsUrl,
   parseNinjaLines,
+  parsePoe2Exchange,
+  parsePoe2Items,
+  parsePoe2Leagues,
+  parsePoe2Rates,
   pickLeagues,
   NINJA_LEAGUES_URL,
+  NINJA_POE2_LEAGUES_URL,
+  POE2_UNIQUE_TYPES,
   UNIQUE_TYPES,
   UniquePrices,
   type NinjaCurrencyLine,
   type NinjaItemLine,
 } from "../core/market";
+import type { Game } from "../core/game";
 import { isTauri } from "../data/db";
 import { dictionaryUrl, ladderFor, ladderSearchUrl, parseDictionary, parseLadderSearch, type LadderSearch } from "../core/ladder";
 // Browser preview (`npm run dev`) has no network access through the app: the made-up test data stands in.
 import previewCurrency from "../core/__fixtures__/ninja-currency.json";
 import previewGems from "../core/__fixtures__/ninja-gems.json";
 import previewUniques from "../core/__fixtures__/ninja-uniques.json";
+import previewPoe2Currency from "../core/__fixtures__/ninja-poe2-currency.json";
+import previewPoe2Leagues from "../core/__fixtures__/ninja-poe2-leagues.json";
+import previewPoe2Lineage from "../core/__fixtures__/ninja-poe2-lineage.json";
+import previewPoe2Uniques from "../core/__fixtures__/ninja-poe2-uniques.json";
 import previewLeagues from "../core/__fixtures__/ninja-index-state.json";
 
 /** poe.ninja updates hourly-ish; the design doc asks for at least 15 minutes of caching (§4). */
@@ -26,6 +39,12 @@ const cache = new Map<string, { at: number; data: Promise<unknown> }>();
 
 function preview(url: string): unknown {
   if (url === NINJA_LEAGUES_URL) return previewLeagues;
+  if (url === NINJA_POE2_LEAGUES_URL) return previewPoe2Leagues;
+  if (url.includes("/poe2/")) {
+    if (url.includes("type=Currency")) return previewPoe2Currency;
+    if (url.includes("type=LineageSupportGems")) return previewPoe2Lineage;
+    return url.includes("type=UniqueArmours") ? previewPoe2Uniques : { lines: [] };
+  }
   if (url.includes("/currency/overview")) return previewCurrency;
   if (url.includes("type=SkillGem")) return previewGems;
   if (url.includes("type=UniqueArmour")) return previewUniques;
@@ -44,19 +63,34 @@ export function getJson(url: string): Promise<unknown> {
   return data;
 }
 
-export async function loadLeagues() {
+export async function loadLeagues(game: Game = "poe1"): Promise<{ current: string | null; all: string[] }> {
+  if (game === "poe2") {
+    const all = parsePoe2Leagues(await getJson(NINJA_POE2_LEAGUES_URL)).map((l) => l.name);
+    return { current: all[0] ?? null, all };
+  }
   return pickLeagues(await getJson(NINJA_LEAGUES_URL));
+}
+
+/** poe.ninja's id for a PoE2 league the player chose by name, and that league's exalted and divine rates. */
+async function poe2Economy(league: string) {
+  const id = parsePoe2Leagues(await getJson(NINJA_POE2_LEAGUES_URL)).find((l) => l.name === league)?.id ?? league;
+  return { id, rates: parsePoe2Rates(await getJson(ninjaPoe2ExchangeUrl(id, "Currency"))) };
 }
 
 export interface UniqueMarket {
   prices: UniquePrices;
-  /** Chaos per divine orb, for showing big prices. */
+  /** Chaos (PoE2: exalted) per divine orb, for showing big prices. */
   divine: number | null;
 }
 
-/** Every unique's price in `league` (five poe.ninja pages, one after another) and the divine price. */
-export async function loadUniqueMarket(league: string): Promise<UniqueMarket> {
+/** Every unique's price in `league` (some poe.ninja pages, one after another) and the divine price. */
+export async function loadUniqueMarket(league: string, game: Game = "poe1"): Promise<UniqueMarket> {
   const lines: NinjaItemLine[] = [];
+  if (game === "poe2") {
+    const { id, rates } = await poe2Economy(league);
+    for (const type of POE2_UNIQUE_TYPES) lines.push(...parsePoe2Items(await getJson(ninjaPoe2ItemsUrl(id, type)), rates));
+    return { prices: new UniquePrices(lines), divine: rates.divine };
+  }
   for (const type of UNIQUE_TYPES) lines.push(...parseNinjaLines<NinjaItemLine>(await getJson(ninjaItemsUrl(league, type))));
   const currency = parseNinjaLines<NinjaCurrencyLine>(await getJson(ninjaCurrencyUrl(league)));
   return { prices: new UniquePrices(lines), divine: divinePrice(currency) };
@@ -69,28 +103,58 @@ export async function loadGemPrices(league: string): Promise<{ gems: NinjaItemLi
   return { gems, divine };
 }
 
+/** PoE2's lineage support prices by name, in exalted orbs. The other supports are cut from uncut gems, not traded. */
+export async function loadLineagePrices(league: string): Promise<{ lineage: Map<string, number>; divine: number | null }> {
+  const { id, rates } = await poe2Economy(league);
+  return { lineage: parsePoe2Exchange(await getJson(ninjaPoe2ExchangeUrl(id, "LineageSupportGems")), rates), divine: rates.divine };
+}
+
 /** Opens a web page (a trade search) in the player's browser. */
 export async function openLink(url: string): Promise<void> {
   if (isTauri()) await openUrl(url);
   else window.open(url, "_blank", "noopener");
 }
 
-const LEAGUE_KEY = "poecheetah.league";
+/** The games have their own leagues, so each remembers its own. */
+const leagueKey = (game: Game) => (game === "poe1" ? "poecheetah.league" : `poecheetah.league.${game}`);
 
 /** The league the player chose last time, if any. */
-export function savedLeague(): string | null {
+export function savedLeague(game: Game = "poe1"): string | null {
   try {
-    return localStorage.getItem(LEAGUE_KEY);
+    return localStorage.getItem(leagueKey(game));
   } catch {
     return null;
   }
 }
 
-export function saveLeague(league: string): void {
+export function saveLeague(league: string, game: Game = "poe1"): void {
   try {
-    localStorage.setItem(LEAGUE_KEY, league);
+    localStorage.setItem(leagueKey(game), league);
   } catch {
     // Not remembering the league is fine.
+  }
+}
+
+/** The league the main window is using: the player's choice, or the current one when they never chose. */
+export const LEAGUE_IN_USE_KEY = "poecheetah.leagueInUse";
+
+/**
+ * For the item check pop-out, a window of its own. Kept apart from the
+ * player's choice, so the automatic league still follows a new league.
+ */
+export function leagueInUse(game: Game = "poe1"): string | null {
+  try {
+    return localStorage.getItem(LEAGUE_IN_USE_KEY) ?? savedLeague(game);
+  } catch {
+    return null;
+  }
+}
+
+export function saveLeagueInUse(league: string): void {
+  try {
+    localStorage.setItem(LEAGUE_IN_USE_KEY, league);
+  } catch {
+    // The pop-out then shows no prices.
   }
 }
 

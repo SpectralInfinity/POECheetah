@@ -1,14 +1,15 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { APP_BUILD, APP_VERSION } from "../buildInfo";
-import { decodeBuildCode, encodeBuildCode, readBuildSummary, type BuildSummary } from "../core/buildCode";
+import { decodeBuildCode, encodeBuildCode, gameOfSummary, readBuildSummary, type BuildSummary } from "../core/buildCode";
+import { GAMES, type Game } from "../core/game";
 import { activeTier, applyChoice, listTiers, type BuildChoice, type GroupKey } from "../core/compare";
-import { change, pantheonAdvice, supportAdvice, type Analysis } from "../core/analysis";
+import { change, pantheonAdvice, supportAdvice, type Analysis, type PantheonGroup } from "../core/analysis";
 import { checkBuild, type Finding } from "../core/health";
 import { GOALS, goalLabel, modeFor, type Goal, type Mode } from "../core/goals";
-import { formatPrice, gemPrice, gemQuery, tradeSearchUrl, type NinjaItemLine } from "../core/market";
+import { formatPrice, gemPrice, gemQuery, lineageQuery, tradeUrl, type NinjaItemLine, type Price } from "../core/market";
 import { ASCENDANCY_POINTS, planPassives, type PassiveAdvice, type PassiveResult } from "../core/passives";
 import type { UpgradeResult } from "../core/upgrades";
-import { diffStats, formatStat, HEADLINE_STATS, type Stats } from "../core/stats";
+import { diffStats, formatStat, headlineStats, type Stats } from "../core/stats";
 import { outdated, patchImpact } from "../core/patch";
 import {
   memoryBuildStore,
@@ -20,8 +21,9 @@ import {
 } from "../data/builds";
 import { isTauri, openDb } from "../data/db";
 import { MODE_TEXT, message, signed } from "./format";
-import { loadGemPrices, loadLeagues, openLink, savedLeague, saveLeague } from "./market";
-import { analyse, audit, bundledPobVersion, calculate, passives, rareSearch, skills, upgrades, type PobResult, type SkillDps } from "./pob";
+import { loadGemPrices, loadLeagues, loadLineagePrices, openLink, savedLeague, saveLeague, saveLeagueInUse } from "./market";
+import { analyse, audit, bundledPobVersion, calculate, passives, rareSearch, skills, upgrades, warmPob, type PobResult, type SkillDps } from "./pob";
+import { forgetBuildSettings } from "./buildSettings";
 import { saveChoice, savedChoice } from "./choice";
 import { BuildAudit } from "./Audit";
 import { CompareBuilds } from "./Compare";
@@ -78,10 +80,12 @@ export function App() {
   const [adding, setAdding] = useState(false);
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
-  const [bundled, setBundled] = useState<string | null>(null);
+  const [bundled, setBundled] = useState<Partial<Record<Game, string>>>({});
 
   useEffect(() => {
-    bundledPobVersion().then(setBundled, () => setBundled(null));
+    for (const game of ["poe1", "poe2"] as const) {
+      bundledPobVersion(game).then((v) => v && setBundled((all) => ({ ...all, [game]: v })), () => {});
+    }
   }, []);
 
   useEffect(() => {
@@ -126,36 +130,56 @@ export function App() {
     run("Calculating with Path of Building…", async () => {
       const { version, warning } = await prepare(code);
       const id = await store!.add(name.trim() || defaultName(version), version);
+      forgetBuildSettings(id);
       setAdding(false);
       await refresh(id);
       return warning;
     });
 
-  const addVersion = (code: string) =>
-    run("Calculating with Path of Building…", async () => {
+  /** Says how it went, so the form can keep a code that wasn't saved and show why next to it. */
+  const addVersion = async (code: string): Promise<UpdateResult> => {
+    setBusy("Calculating with Path of Building…");
+    setError("");
+    try {
       const { version, warning } = await prepare(code);
-      const added = await store!.addVersion(activeId!, version);
+      const [old, next] = [gameOfSummary(active!.latest.summary), gameOfSummary(version.summary)];
+      if (old !== next) return { saved: false, text: `That's a ${GAMES[next].label} build, and this one is for ${GAMES[old].label}. Add it as a build of its own.` };
+      const saved = await store!.addVersion(activeId!, version);
       await refresh(activeId);
-      return added ? warning : "That's the same code as the latest version.";
-    });
+      return { saved, text: saved ? warning : "That's the same code as the latest version." };
+    } catch (e) {
+      return { saved: false, text: message(e) };
+    } finally {
+      setBusy("");
+    }
+  };
 
+  // Saved stats are the build as saved in its code; a chosen tier or main skill is calculated on its own.
   const recalculate = (v: BuildVersion) =>
     run("Calculating with Path of Building…", async () => {
-      const result = await calculate(applyChoice(await decodeBuildCode(v.code), savedChoice(v.buildId)));
+      const result = await calculate(applyChoice(await decodeBuildCode(v.code)));
       await store!.setStats(v.id, result.mainSkill, result.stats, result.pobVersion);
       await refresh(activeId);
     });
 
   const active = builds.find((b) => b.id === activeId) ?? null;
-  const stale = outdated(builds, bundled);
+  const bundledFor = (b: SavedBuild) => bundled[gameOfSummary(b.latest.summary)] ?? null;
+  const stale = outdated(builds, bundledFor);
+  const staleVersions = [...new Set(stale.map(bundledFor))].join(" and ");
+
+  // The selected build's Path of Building starts in the background, so its first calculation is quick.
+  const activeGame = active && gameOfSummary(active.latest.summary);
+  useEffect(() => {
+    if (activeGame) warmPob(activeGame);
+  }, [activeGame]);
 
   // Patch impact (design doc §3.10): recalculate every build with the bundled PoB, keeping the old numbers.
   const recalculateAll = () =>
-    run(`Recalculating ${stale.length} builds with Path of Building ${bundled}…`, async () => {
+    run(`Recalculating ${stale.length} builds with Path of Building ${staleVersions}…`, async () => {
       const failed: string[] = [];
       for (const b of stale) {
         try {
-          const result = await calculate(applyChoice(await decodeBuildCode(b.latest.code), savedChoice(b.id)));
+          const result = await calculate(applyChoice(await decodeBuildCode(b.latest.code)));
           await store!.setStats(b.latest.id, result.mainSkill, result.stats, result.pobVersion);
         } catch {
           failed.push(b.name);
@@ -182,7 +206,7 @@ export function App() {
                 }}
               >
                 <span className="build-name">{b.name}</span>
-                <span className="muted small">{describeBuild(b.latest.summary)}</span>
+                <span className="muted small">{gameOfSummary(b.latest.summary) === "poe2" ? "PoE2 · " : ""}{describeBuild(b.latest.summary)}</span>
               </button>
             </li>
           ))}
@@ -203,7 +227,7 @@ export function App() {
         {stale.length > 0 && !adding && (
           <section className="panel">
             <p className="small">
-              Path of Building was updated to {bundled}. {stale.length === 1 ? "1 saved build was" : `${stale.length} saved builds were`}{" "}
+              Path of Building was updated to {staleVersions}. {stale.length === 1 ? "1 saved build was" : `${stale.length} saved builds were`}{" "}
               calculated with an older version: recalculate to see what the update (a game patch) changed for each.
             </p>
             <div className="actions">
@@ -235,7 +259,7 @@ export function App() {
             onUpgrades={upgrades}
             onRareSearch={rareSearch}
             onRename={(name) => run("", async () => (await store!.rename(active.id, name), await refresh(active.id)))}
-            onDelete={() => run("", async () => (await store!.remove(active.id), await refresh(null)))}
+            onDelete={() => run("", async () => (await store!.remove(active.id), forgetBuildSettings(active.id), await refresh(null)))}
           />
         )}
       </main>
@@ -255,6 +279,7 @@ function AddBuild(props: {
       <h2>Add a build</h2>
       <p className="muted">
         In Path of Building: Import/Export Build → Generate → Copy, then paste the code here.
+        Both games work: Path of Building for PoE1, and Path of Building for PoE2.
       </p>
       <label htmlFor="code">Path of Building code</label>
       <textarea id="code" rows={5} value={code} onChange={(e) => setCode(e.target.value)} spellCheck={false} />
@@ -279,11 +304,17 @@ function AddBuild(props: {
   );
 }
 
+interface UpdateResult {
+  saved: boolean;
+  /** A problem to show, or empty. */
+  text: string;
+}
+
 function BuildView(props: {
   build: SavedBuild;
   versions: BuildVersion[];
   disabled: boolean;
-  onUpdate: (code: string) => void;
+  onUpdate: (code: string) => Promise<UpdateResult>;
   onRecalculate: (v: BuildVersion) => void;
   onAnalyse: (xml: string, mode: Mode) => Promise<Analysis>;
   onPassives: (xml: string, mode: Mode) => Promise<PassiveResult>;
@@ -294,13 +325,15 @@ function BuildView(props: {
 }) {
   const { build, versions } = props;
   const latest = versions[0] ?? build.latest;
+  const game = gameOfSummary(latest.summary);
   const previous = versions.slice(1).find((v) => v.stats);
   const [code, setCode] = useState("");
+  const [updateText, setUpdateText] = useState("");
   const [renaming, setRenaming] = useState(false);
   const [name, setName] = useState(build.name);
   const [goal, setGoal] = useState<Goal>(savedGoal);
   const [countAssumptions, setCountAssumptions] = useState(savedCountAssumptions);
-  const [league, setLeague] = useState(savedLeague() ?? "");
+  const [league, setLeague] = useState(savedLeague(game) ?? "");
   const [leagues, setLeagues] = useState<string[]>([]);
   const mode = modeFor(goal, countAssumptions);
 
@@ -323,23 +356,39 @@ function BuildView(props: {
   }, [xml, latest.code]);
   const custom = Boolean(choice.tier) || Boolean(choice.main?.[tierTitle]);
   const [chosen, setChosen] = useState<PobResult | null>(null);
+  const [chosenError, setChosenError] = useState("");
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     setChosen(null);
-    if (xml && custom) calculate(xml).then(setChosen, () => setChosen(null));
-  }, [xml, custom]);
+    setChosenError("");
+    if (!xml || !custom) return;
+    let current = true;
+    calculate(xml).then(
+      (r) => current && setChosen(r),
+      (e) => current && setChosenError(message(e)),
+    );
+    return () => {
+      current = false;
+    };
+  }, [xml, custom, attempt]);
   const stats = custom ? chosen?.stats ?? null : latest.stats;
   const mainSkill = custom ? chosen?.mainSkill ?? null : latest.mainSkill;
+  /** Panels built on PoE1's rules or leagues (design doc §3.18). */
+  const poe1 = Boolean(stats) && game === "poe1";
   const variant = `${latest.id}-${tierTitle}-${JSON.stringify(choice.main?.[tierTitle] ?? null)}`;
   const run = <T,>(fn: (xml: string) => Promise<T>) => async () => fn(xml ?? applyChoice(await decodeBuildCode(latest.code)));
 
   useEffect(() => {
-    loadLeagues()
+    loadLeagues(game)
       .then(({ current, all }) => {
         setLeagues(all);
         setLeague((l) => (l && all.includes(l) ? l : (current ?? all[0] ?? l)));
       })
       .catch(() => setLeagues([]));
-  }, []);
+  }, [game]);
+  useEffect(() => {
+    if (league) saveLeagueInUse(league);
+  }, [league]);
 
   return (
     <>
@@ -377,7 +426,7 @@ function BuildView(props: {
           )}
         </div>
         <p className="muted">
-          {describeBuild(latest.summary)}
+          {GAMES[game].label} · {describeBuild(latest.summary)}
           {mainSkill && ` · ${mainSkill}`} · updated {when(latest.addedAt)}
         </p>
         {tiers.length > 1 && (
@@ -398,7 +447,15 @@ function BuildView(props: {
             <span className="muted">Every panel below calculates this tier.</span>
           </div>
         )}
-        {custom && !chosen && <p className="muted small">Calculating {tierTitle}…</p>}
+        {custom && !chosen && !chosenError && <p className="muted small">Calculating {tierTitle}…</p>}
+        {chosenError && (
+          <p className="error">
+            Path of Building couldn't calculate {tierTitle || "this choice"}: {chosenError}{" "}
+            <button type="button" className="link" onClick={() => setAttempt((n) => n + 1)}>
+              Try again
+            </button>
+          </p>
+        )}
         {stats?.MinionDamage === 1 && (
           <p className="muted small">
             Combined DPS is your minions': {formatStat("number", stats.MinionDPS ?? 0)} each ×{" "}
@@ -407,7 +464,7 @@ function BuildView(props: {
         )}
         {stats ? (
           <>
-            <StatGrid stats={stats} />
+            <StatGrid stats={stats} game={game} />
             {(stats.FullDPS ?? 0) > 0 && Math.abs((stats.FullDPS ?? 0) - (stats.CombinedDPS ?? 0)) > 1 && (
               <p className="muted small">
                 Full DPS (the skills ticked "Include in Full DPS" in Path of Building, together): {formatStat("number", stats.FullDPS ?? 0)}. The advice ranks
@@ -432,7 +489,7 @@ function BuildView(props: {
         />
       )}
 
-      {stats && <Health findings={checkBuild(stats, latest.summary.level)} />}
+      {stats && <Health findings={checkBuild(stats, latest.summary.level, game)} />}
 
       {stats && xml && (
         <SkillList
@@ -463,7 +520,7 @@ function BuildView(props: {
           leagues={leagues}
           onLeague={(l) => {
             setLeague(l);
-            saveLeague(l);
+            saveLeague(l, game);
           }}
         />
       )}
@@ -471,6 +528,7 @@ function BuildView(props: {
       {stats && (
         <NextPassives
           key={`p${variant}`}
+          game={game}
           mainSkill={mainSkill}
           goal={goal}
           mode={mode}
@@ -482,6 +540,7 @@ function BuildView(props: {
       {stats && (
         <ItemUpgrades
           key={`u${variant}`}
+          game={game}
           goal={goal}
           mode={mode}
           league={league}
@@ -492,10 +551,10 @@ function BuildView(props: {
       )}
 
       {stats && (
-        <DeepAnalysis key={`a${variant}`} mode={mode} league={league} disabled={props.disabled} onRun={(m) => run((x) => props.onAnalyse(x, m))()} />
+        <DeepAnalysis key={`a${variant}`} game={game} mode={mode} league={league} disabled={props.disabled} onRun={(m) => run((x) => props.onAnalyse(x, m))()} />
       )}
 
-      {stats && (
+      {poe1 && (
         <MetaComparison
           key={`m${variant}`}
           code={buildCode}
@@ -508,21 +567,21 @@ function BuildView(props: {
         />
       )}
 
-      {stats && (
+      {poe1 && (
         <WickermanPanel key={`w${variant}`} buildId={build.id} code={buildCode} goal={goal} mode={mode} disabled={props.disabled} />
       )}
 
-      {stats && <MercenaryPanel key={`r${variant}`} disabled={props.disabled} xml={run((x) => Promise.resolve(x))} />}
+      {poe1 && <MercenaryPanel key={`r${variant}`} disabled={props.disabled} xml={run((x) => Promise.resolve(x))} />}
 
-      {stats && <ReadinessPanel key={`e${variant}`} disabled={props.disabled} xml={run((x) => Promise.resolve(x))} />}
+      {poe1 && <ReadinessPanel key={`e${variant}`} disabled={props.disabled} xml={run((x) => Promise.resolve(x))} />}
 
-      {stats && <CleanupPanel key={`cl${variant}`} disabled={props.disabled} xml={run((x) => Promise.resolve(x))} />}
+      {poe1 && <CleanupPanel key={`cl${variant}`} disabled={props.disabled} xml={run((x) => Promise.resolve(x))} />}
 
-      {stats && <AtlasPanel key={`at${variant}`} disabled={props.disabled} xml={run((x) => Promise.resolve(x))} />}
+      {poe1 && <AtlasPanel key={`at${variant}`} disabled={props.disabled} xml={run((x) => Promise.resolve(x))} />}
 
-      {stats && <FatesPanel key={`f${variant}`} mode={mode} disabled={props.disabled} xml={run((x) => Promise.resolve(x))} />}
+      {poe1 && <FatesPanel key={`f${variant}`} mode={mode} disabled={props.disabled} xml={run((x) => Promise.resolve(x))} />}
 
-      {stats && (
+      {poe1 && (
         <BuildAudit
           key={`b${variant}`}
           goal={goal}
@@ -534,6 +593,7 @@ function BuildView(props: {
       {stats && (
         <CompareBuilds
           key={`c${variant}`}
+          game={game}
           code={buildCode}
           goal={goal}
           mode={mode}
@@ -542,10 +602,11 @@ function BuildView(props: {
         />
       )}
 
-      {stats && (
+      {/* Stays while a chosen tier calculates, so its item text and clipboard watch aren't lost. */}
+      {(stats || custom) && (
         <ItemCheckPanel
           disabled={props.disabled}
-          ctx={{ buildId: build.id, buildName: build.name, code: latest.code, level: latest.summary.level, goal, mode, league }}
+          ctx={{ buildId: build.id, buildName: build.name, game, code: latest.code, variant, level: latest.summary.level, goal, mode, league }}
         />
       )}
 
@@ -553,24 +614,37 @@ function BuildView(props: {
 
       <RunTracker />
 
-      <Earnings league={league} />
+      {game === "poe1" && <Earnings league={league} />}
+
+      {game === "poe2" && (
+        <section className="panel">
+          <h3>Not for PoE2 yet</h3>
+          <p className="muted small">
+            These panels are built on PoE1's rules, so they only show for PoE1 builds: endgame readiness, build cleanup,
+            build audit, Atlas plans, ladder comparison, earnings, and the 3.30 league panels.
+          </p>
+        </section>
+      )}
 
       <section className="panel">
         <h3>Update this build</h3>
         <p className="muted small">Paste a newer code for the same character to see what changed.</p>
-        <textarea rows={3} value={code} onChange={(e) => setCode(e.target.value)} spellCheck={false} aria-label="Newer Path of Building code" />
+        <textarea rows={3} value={code} onChange={(e) => (setCode(e.target.value), setUpdateText(""))} spellCheck={false} aria-label="Newer Path of Building code" />
         <div className="actions">
           <button
             type="button"
             disabled={props.disabled || !code.trim()}
-            onClick={() => {
-              props.onUpdate(code);
-              setCode("");
+            onClick={async () => {
+              setUpdateText("");
+              const { saved, text } = await props.onUpdate(code);
+              if (saved) setCode("");
+              setUpdateText(text);
             }}
           >
             Save new version
           </button>
         </div>
+        {updateText && <p className="error">{updateText}</p>}
       </section>
 
       <section className="panel">
@@ -755,10 +829,10 @@ function TierTable(props: { base: string; choice: BuildChoice; tiers: string[]; 
   );
 }
 
-function StatGrid({ stats }: { stats: Stats }) {
+function StatGrid({ stats, game }: { stats: Stats; game: Game }) {
   return (
     <dl className="stat-grid">
-      {HEADLINE_STATS.filter((d) => stats[d.key] !== undefined).map((d) => (
+      {headlineStats(game).filter((d) => stats[d.key] !== undefined).map((d) => (
         <div key={d.key} className="stat">
           <dt>{d.label}</dt>
           <dd>{formatStat(d.kind, stats[d.key])}</dd>
@@ -884,7 +958,7 @@ function AdviceSettings(props: {
   );
 }
 
-function DeepAnalysis(props: { mode: Mode; league: string; disabled: boolean; onRun: (mode: Mode) => Promise<Analysis> }) {
+function DeepAnalysis(props: { game: Game; mode: Mode; league: string; disabled: boolean; onRun: (mode: Mode) => Promise<Analysis> }) {
   const [result, setResult] = useState<{ analysis: Analysis; mode: Mode; gems: GemPrices } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -898,11 +972,11 @@ function DeepAnalysis(props: { mode: Mode; league: string; disabled: boolean; on
       const [analysis, gems] = await Promise.all([
         props.onRun(mode),
         league
-          ? loadGemPrices(league).then(
+          ? (props.game === "poe2" ? loadLineagePrices(league).then(lineagePrices) : loadGemPrices(league).then(poe1GemPrices)).then(
               (g) => ({ ...g, league, error: "" }),
-              (e) => ({ gems: null, divine: null, league, error: message(e) }),
+              (e) => ({ priceOf: null, divine: null, league, error: message(e) }),
             )
-          : Promise.resolve({ gems: null, divine: null, league, error: "No league chosen" }),
+          : Promise.resolve({ priceOf: null, divine: null, league, error: "No league chosen" }),
       ]);
       setResult({ analysis, mode, gems });
     } catch (e) {
@@ -917,12 +991,12 @@ function DeepAnalysis(props: { mode: Mode; league: string; disabled: boolean; on
   const ehp = (s: Stats) => s.TotalEHP ?? 0;
   return (
     <section className="panel">
-      <h3>Honest DPS, bosses, gems and pantheon</h3>
+      <h3>{props.game === "poe1" ? "Honest DPS, bosses, gems and pantheon" : "Honest DPS, bosses and gems"}</h3>
       {!a && (
         <>
           <p className="muted small">
-            Recalculates your build without situational assumptions, against uber bosses, with each pantheon and
-            with other support gems (priced on poe.ninja). Takes up to a minute on a big build.
+            Recalculates your build without situational assumptions, against uber bosses
+            {props.game === "poe1" ? ", with each pantheon" : ""} and with other support gems (priced on poe.ninja). Takes up to a minute on a big build.
           </p>
           <div className="actions">
             <button type="button" onClick={run} disabled={props.disabled || busy}>
@@ -956,7 +1030,7 @@ function DeepAnalysis(props: { mode: Mode; league: string; disabled: boolean; on
                 <td>{formatStat("number", ehp(a.conservative))}</td>
               </tr>
               <tr>
-                <td>Against uber pinnacle bosses</td>
+                <td>Against uber pinnacle bosses, without those assumptions</td>
                 <td>
                   {formatStat("number", dps(a.uber))} <span className="muted">{pct(change(dps(a.configured), dps(a.uber)))}</span>
                 </td>
@@ -974,9 +1048,9 @@ function DeepAnalysis(props: { mode: Mode; league: string; disabled: boolean; on
               </ul>
             </details>
           )}
-          <Supports analysis={a} mode={result.mode} gems={result.gems} />
-          <Pantheon title="Major god" group={a.pantheonMajor} ehp={ehp(a.configured)} />
-          <Pantheon title="Minor god" group={a.pantheonMinor} ehp={ehp(a.configured)} />
+          <Supports game={props.game} analysis={a} mode={result.mode} gems={result.gems} />
+          {a.pantheonMajor && <Pantheon title="Major god" group={a.pantheonMajor} ehp={ehp(a.configured)} />}
+          {a.pantheonMinor && <Pantheon title="Minor god" group={a.pantheonMinor} ehp={ehp(a.configured)} />}
           <div className="actions">
             <button type="button" className="link" onClick={run} disabled={props.disabled || busy}>
               {busy ? "Analysing…" : result.mode !== props.mode ? "Analyse again for the advice settings above" : "Analyse again"}
@@ -988,23 +1062,37 @@ function DeepAnalysis(props: { mode: Mode; league: string; disabled: boolean; on
   );
 }
 
+const poe1GemPrices = ({ gems, divine }: { gems: NinjaItemLine[]; divine: number | null }) => ({
+  priceOf: (name: string, level: number) => gemPrice(gems, name, level),
+  divine,
+});
+
+const lineagePrices = ({ lineage, divine }: { lineage: Map<string, number>; divine: number | null }) => ({
+  priceOf: (name: string): Price | null => {
+    const price = lineage.get(name);
+    return price === undefined ? null : { chaos: price, thin: false };
+  },
+  divine,
+});
+
 interface GemPrices {
-  gems: NinjaItemLine[] | null;
+  /** A support's price; null when prices couldn't be loaded. */
+  priceOf: ((name: string, level: number) => Price | null) | null;
   divine: number | null;
   league: string;
   error: string;
 }
 
-function Supports({ analysis, mode, gems }: { analysis: Analysis; mode: Mode; gems: GemPrices }) {
+function Supports({ game, analysis, mode, gems }: { game: Game; analysis: Analysis; mode: Mode; gems: GemPrices }) {
   if (!analysis.supports) return <p className="muted small">No support gems to rank for the main skill.</p>;
-  const lines = gems.gems;
-  const advice = supportAdvice(analysis.supports, 5, lines ? (name, level) => gemPrice(lines, name, level) : undefined);
+  const priced = gems.priceOf !== null;
+  const advice = supportAdvice(analysis.supports, 5, gems.priceOf ?? undefined);
   return (
     <div>
       <h4>Support gems</h4>
       <p className="muted small">Ranked {MODE_TEXT[mode]}.</p>
       {advice.better.length === 0 ? (
-        <p className="small">No support {lines ? "sold this league " : ""}beats your current links.</p>
+        <p className="small">No support {priced ? "sold this league " : ""}beats your current links.</p>
       ) : (
         <ul className="changes">
           {advice.better.map((b) => (
@@ -1013,13 +1101,17 @@ function Supports({ analysis, mode, gems }: { analysis: Analysis; mode: Mode; ge
               {b.price && (
                 <>
                   {" "}
-                  for ~{formatPrice(b.price.chaos, gems.divine)}
+                  for ~{formatPrice(b.price.chaos, gems.divine, game)}
                   {b.price.note && <span className="muted"> ({b.price.note})</span>}
                   {b.price.thin && <span className="muted"> (few listed)</span>}{" "}
                   <button
                     type="button"
                     className="link"
-                    onClick={() => openLink(tradeSearchUrl(gems.league, gemQuery(b.name, b.level))).catch(() => {})}
+                    onClick={() =>
+                      tradeUrl(game, gems.league, game === "poe2" ? lineageQuery(b.name) : gemQuery(b.name, b.level))
+                        .then(openLink)
+                        .catch(() => {})
+                    }
                   >
                     Trade
                   </button>
@@ -1034,7 +1126,14 @@ function Supports({ analysis, mode, gems }: { analysis: Analysis; mode: Mode; ge
           Left out, nobody sells them in {gems.league} (no poe.ninja listing): {advice.unobtainable.join(", ")}.
         </p>
       )}
-      {!lines && <p className="muted small">Gem prices unavailable ({gems.error}); gems that no longer drop may be listed.</p>}
+      {!priced && (
+        <p className="muted small">
+          Gem prices unavailable ({gems.error}){game === "poe1" ? "; gems that no longer drop may be listed" : ""}.
+        </p>
+      )}
+      {game === "poe2" && (
+        <p className="muted small">Supports without a price are cut from an uncut support gem; only lineage supports are traded.</p>
+      )}
       <p className="muted small">
         What each current support is worth:{" "}
         {advice.worth.map((w) => `${w.name} ${Math.round(w.loss * 100)}%`).join(" · ")}. Candidates at their highest
@@ -1044,7 +1143,7 @@ function Supports({ analysis, mode, gems }: { analysis: Analysis; mode: Mode; ge
   );
 }
 
-function Pantheon(props: { title: string; group: Analysis["pantheonMajor"]; ehp: number }) {
+function Pantheon(props: { title: string; group: PantheonGroup; ehp: number }) {
   const advice = pantheonAdvice(props.group, props.ehp);
   let text: string;
   if (advice.noDifference) text = "None of them changes your effective HP or max hits; choose by their other effects.";
@@ -1106,6 +1205,7 @@ function PassiveItem({ p, goal, unit = "point" }: { p: PassiveAdvice; goal: Goal
 }
 
 function NextPassives(props: {
+  game: Game;
   mainSkill: string | null;
   goal: Goal;
   mode: Mode;
@@ -1131,7 +1231,7 @@ function NextPassives(props: {
   }
 
   const result = results[mode];
-  const plan = result && planPassives(result, goal);
+  const plan = result && planPassives(result, goal, 10, props.game);
   const ascFree = plan ? ASCENDANCY_POINTS - plan.ascendancyUsed : 0;
   return (
     <section className="panel">
@@ -1186,7 +1286,7 @@ function NextPassives(props: {
           {ascFree > 0 && plan.ascendancy.length > 0 && (
             <>
               <h4>
-                Ascendancy ({plan.ascendancyUsed} of {ASCENDANCY_POINTS} points used; for your next labyrinth)
+                Ascendancy ({plan.ascendancyUsed} of {ASCENDANCY_POINTS} points used; for your next {props.game === "poe1" ? "labyrinth" : "ascendancy trial"})
               </h4>
               <ul className="passives">
                 {plan.ascendancy.map((p) => (

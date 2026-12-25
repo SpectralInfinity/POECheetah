@@ -1,8 +1,13 @@
+import { gunzipSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
 import currency from "./__fixtures__/ninja-currency.json";
 import gems from "./__fixtures__/ninja-gems.json";
 import uniques from "./__fixtures__/ninja-uniques.json";
 import leagues from "./__fixtures__/ninja-index-state.json";
+import poe2Currency from "./__fixtures__/ninja-poe2-currency.json";
+import poe2Leagues from "./__fixtures__/ninja-poe2-leagues.json";
+import poe2Lineage from "./__fixtures__/ninja-poe2-lineage.json";
+import poe2Uniques from "./__fixtures__/ninja-poe2-uniques.json";
 import {
   divinePrice,
   formatPrice,
@@ -10,9 +15,17 @@ import {
   ninjaCurrencyUrl,
   ninjaItemsUrl,
   gemQuery,
+  lineageQuery,
+  ninjaPoe2ExchangeUrl,
+  ninjaPoe2ItemsUrl,
   parseNinjaLines,
+  parsePoe2Exchange,
+  parsePoe2Items,
+  parsePoe2Leagues,
+  parsePoe2Rates,
   pickLeagues,
   tradeSearchUrl,
+  tradeUrl,
   UniquePrices,
   uniqueQuery,
   type NinjaCurrencyLine,
@@ -90,5 +103,46 @@ describe("market data", () => {
     expect(gem.type).toBe("Unbound Ailments Support");
     expect(gem.filters.misc_filters.filters.gem_level.min).toBe(20);
     expect(tradeSearchUrl("Standard", '{"query":{}}')).toContain("?q=%7B%22query%22");
+  });
+});
+
+describe("PoE2 market data", () => {
+  const rates = parsePoe2Rates(poe2Currency);
+
+  it("reads the leagues, the current one first", () => {
+    expect(parsePoe2Leagues(poe2Leagues)[0]).toEqual({ id: "Made-up League", name: "Made-up League" });
+    expect(() => parsePoe2Leagues({ error: "x" })).toThrow(/league list/);
+  });
+
+  it("uses poe.ninja's PoE2 API addresses", () => {
+    expect(ninjaPoe2ItemsUrl("HC Made-up League", "UniqueArmours")).toBe(
+      "https://poe.ninja/poe2/api/economy/stash/current/item/overview?league=HC%20Made-up%20League&type=UniqueArmours",
+    );
+    expect(ninjaPoe2ExchangeUrl("Standard", "Currency")).toBe("https://poe.ninja/poe2/api/economy/exchange/current/overview?league=Standard&type=Currency");
+  });
+
+  it("turns prices into exalted orbs, whichever currency the league is priced in", () => {
+    expect(rates).toEqual({ exalted: 250, divine: 250 });
+    expect(parsePoe2Rates({ core: { primary: "exalted", rates: { divine: 0.004, chaos: 0.1 } } })).toEqual({ exalted: 1, divine: 250 });
+    expect(parsePoe2Rates({ core: { primary: "chaos", rates: { exalted: 10, divine: 0.05 } } })).toEqual({ exalted: 10, divine: 200 });
+    expect(() => parsePoe2Rates({ core: { primary: "chaos", rates: {} } })).toThrow(/exalted orb rate/);
+  });
+
+  it("prices uniques and lineage supports", () => {
+    const uniques = new UniquePrices(parsePoe2Items(poe2Uniques, rates));
+    expect(uniques.price("Kaom's Heart", "Conqueror Plate")?.chaos).toBe(500); // not the corrupted one
+    expect(uniques.price("Le Heup of All", "Iron Ring")?.chaos).toBe(5);
+    expect(uniques.price("No Price", "Iron Ring")).toBeNull();
+    expect([...parsePoe2Exchange(poe2Lineage, rates)]).toEqual([["Esh's Radiance", 750]]);
+    expect(formatPrice(5, rates.divine, "poe2")).toBe("5 ex");
+    expect(formatPrice(750, rates.divine, "poe2")).toBe("3.0 div");
+  });
+
+  it("links to PoE2's trade site with the query gzipped in the path", async () => {
+    const url = await tradeUrl("poe2", "HC Made-up League", lineageQuery("Esh's Radiance"));
+    expect(url).toMatch(/^https:\/\/www\.pathofexile\.com\/trade2\/search\/poe2\/HC%20Made-up%20League\/[\w-]+=*$/);
+    const packed = Buffer.from(url.split("/").pop()!, "base64url");
+    expect(JSON.parse(gunzipSync(packed).toString())).toEqual(lineageQuery("Esh's Radiance").query);
+    expect(await tradeUrl("poe1", "Standard", gemQuery("X", 1))).toBe(tradeSearchUrl("Standard", gemQuery("X", 1)));
   });
 });

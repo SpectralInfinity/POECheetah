@@ -7,7 +7,7 @@ Status: draft · Owner: SpectralInfinity · Last updated: 2026-10-10
 | Question | Decision | Consequence |
 |---|---|---|
 | Platform | **Windows desktop app** | Tauri 2 (same stack as Dancing Cabbage). Needed anyway: reading the game log, the clipboard and running Path of Building locally all require a local app |
-| Game | **Path of Exile 1 first**, PoE2 later | PoB Community (PoE1) is the calculation engine; the PoE2 fork is added later (§7) |
+| Game | **Path of Exile 1 and 2** (PoE2 added 2026-12-25) | Each build says which game it is for; PoB Community calculates PoE1 builds and its PoE2 fork PoE2 builds (§3.18) |
 | Calculation | **Use Path of Building, don't rewrite it** | PoB runs headless inside the app; league patches arrive as PoB updates, not app releases |
 | Input | PoB codes and build links first (several builds saved, §3.0), GGG account login later | Works with no login and no GGG approval |
 | Plain price checking | **Not built** | Awakened PoE Trade / Exiled Exchange 2 already do it well (§4) |
@@ -246,8 +246,10 @@ currency, fragments, cards, scarabs, essences, fossils, resonators, oils,
 omens, delirium orbs, tattoos, artifacts: the item pages answer 404 for
 those since about 2026-11; uniques by name and base; invitations), stored in
 SQLite (`stash_snapshots`). Shown: net worth of the chosen tabs, income per
-hour since the first comparable snapshot (same league, same tabs), the last
-change, and income per map with the run tracker's maps in between. "After
+hour played over the comparable snapshots (same league, same tabs; a gap of
+over 4 hours is time away and left out), the total change, and income per
+map in the latest play session: the change since the last snapshot before its
+first map, divided by the run tracker's maps. "After
 each map": a snapshot when back in the hideout or town after a map, at
 most every 3 minutes and only within GGG's rate-limit headers. Not yet: the
 farming advice itself (strategy inputs and outputs, the build's clear vs
@@ -761,6 +763,77 @@ reading the player's current Atlas tree (no official share format; planner
 links need their site), masteries, the league's challenges, and measuring
 plans with the run tracker (§3.4).
 
+### 3.17 Map search text (added 2026-12-25, owner's request; built 2026-12-25)
+
+A text to paste into the stash search in game, so maps with a mod that is
+bad for this build stay dark. Idea from the ExileMCP review (short search
+tokens that no other mod contains, as poe.re also does); the code is ours.
+
+Built as: engine `mapMods(xml)` runs every red map mod PoB calculates and
+the four map curses one at a time in conservative mode (35 mods, 2–8 s).
+`src/core/mapSearch.ts` judges every mod a map can roll:
+
+- **avoid** (ticked): self-damage outpaces regeneration (or regeneration
+  minus the skill's life cost), or the lowest max hit, effective HP or DPS
+  drops by 30% or more;
+- **hurts** (not ticked): any of those, or one damage type's max hit, by 5%+;
+- **PoB can't judge**: listed, tier 17 mods first, for the player to tick;
+- **fine**: no cost PoB can see.
+
+Tier 17 mods with the same first line as a known mod are judged by PoB's red
+map values, so they are at least that bad. The player ticks and unticks;
+the text updates at once. It is `"!a|b|c"`, at most 250 characters: tokens of
+7+ characters first (they clash less with map names), shorter if it wouldn't
+fit. Mods it can't avoid excluding as well are named.
+
+Data: `src/data/map-mods-3.30.0.json` from `scripts/gen-map-mods.py`: poe.re's
+list of map mod texts (credited in the panel; their terms allow small free
+tools), plus 3.30's new suffixes from the patch notes. poe.re's copy is from
+3.29, so a mod reworded in 3.30 could be missing. Unidentified maps show no
+mods, so the search never darkens them.
+
+### 3.18 Path of Exile 2 (added 2026-12-25, owner's request; built 2026-12-25 as v0.22.0)
+
+PoE2 stands next to PoE1; it doesn't replace it. A build's game comes from its
+code (PoE2's root element is `<PathOfBuilding2>`, `src/core/game.ts`), and
+decides which Path of Building calculates it, which market prices it and which
+panels show. A build can't be updated with, or compared to, the other game's.
+
+**Works for PoE2:** saved builds, tiers and main skill, stats, health check, next
+passives, item upgrades, honest DPS and support gems, comparison, item check,
+patch impact, run tracker.
+
+**PoE1 only for now** (built on its rules, maps or league; hidden for a PoE2
+build): endgame readiness and map search text, build cleanup, build audit,
+Atlas plans, ladder comparison, earnings, Wickerman, Fates, mercenaries.
+
+How PoE2 differs in the engine and the advice:
+
+- PathOfBuilding-PoE2 is pinned in `src-tauri/pob2-version.txt` and bundled as
+  `pob2/` (~41 MB on disk). Its repository also has old PoE1 `v2.x` tags: the
+  PoE2 releases are the `v0.x` ones.
+- Permanent campaign rewards (Spirit, resistances, life) are tree nodes there.
+  They are never recommended as passives; when a level 65+ build has five or
+  more unallocated, the health check says its stats show too low.
+- Some passives offer a choice of effects. A code without the choice makes PoB
+  count every option, so the health check asks for it (on the owner's Null Trap
+  build it cut the damage to about a third).
+- 24 passive points from quests (PoE1: 23), 8 ascendancy points, weapon-set
+  points counted once, no masteries, no pantheon.
+- Support gems are cut from uncut gems, so only lineage supports get a price.
+- No pool-size warning: the PoE1 threshold hasn't been checked on PoE2 builds.
+- Prices are in exalted orbs (divines above one divine).
+
+Assumed, to check in the installed app: poe.ninja's PoE2 price pages (written
+from its API documentation; the cloud environment can't reach it), the trade
+links (written the way PoB for PoE2 does), and the log's `[SCENE] Set Source
+[Area]` lines (from community tools). A PoE2 character on poe.ninja can't be
+loaded by link: its documentation keeps builds out of bounds for other apps.
+
+Checked on the owner's Null Trap export (`docs/test-builds/`): energy shield
+4,665 and effective HP 10,964. It has no traps or weapon, so no damage. For
+traps PoB's combined DPS is the average hit, not hits per second.
+
 ### 3.10 Patch impact (added 2026-10-10; built 2026-11-18 as v0.18.0)
 
 When the bundled PoB is updated for a patch, recalculate saved builds and
@@ -1021,6 +1094,7 @@ GGG's rule of thumb for third-party tools:
 | poe.ninja | Prices (currency, uniques, gems), leagues, popular builds; API at `https://poe.ninja/poe1/api/` | No official API: cache (≥ 15 min), low request rate, identify the app in User-Agent |
 | Official trade site API | Rare item prices | Reading search results needs GGG's OAuth login with the `account:trade` scope (as PoB's trader does, 2026); search links work logged out. The league list also refuses logged-out requests |
 | GGG OAuth API | Characters, stash (§3.5) | **Requires registering the app with GGG, reviewed by hand. Apply well before session 6.** Desktop apps use the public-client flow with PKCE |
+| poe.ninja (PoE2) | Leagues, currency, uniques, lineage supports: `https://poe.ninja/poe2/api/economy/` | Documented at `poe.ninja/docs/api`: economy pages only, no builds. It asks desktop apps to go through their own backend; the app has none, so it calls directly with the same 15 min cache |
 | `Client.txt` | Runs (§3.4) | Local file, read only |
 
 **Session cookie for the owner's own account (owner's decision, 2026-11-03,
@@ -1074,8 +1148,12 @@ fixtures are made-up builds and synthetic log lines.
   (Rust, `flate2`) in place of the wrapper's stubs. Without them timeless
   jewel data silently fails to load and defences come out wrong.
 - `lua-utf8` (MIT, vendored C) is compiled into the binary.
-- PoB is MIT-licensed. `scripts/fetch-pob.sh` downloads the version pinned in
-  `src-tauri/pob-version.txt` and keeps only what the engine needs (~210 MB:
+- The LuaJIT version matters: PoB uses syntax (`+=`, `?.`, `continue`) that needs
+  a 2026 LuaJIT, which `mlua` 0.12 vendors.
+- PoE1 and PoE2 builds each have their own engine (§3.18), started when the first
+  build of that game is opened.
+- PoB is MIT-licensed. `scripts/fetch-pob.sh` downloads the versions pinned in
+  `src-tauri/pob-version.txt` (PoE1) and `src-tauri/pob2-version.txt` (PoE2) and keeps only what the engine needs (~210 MB:
   sources, data, the current tree without images). The installer bundles it
   as a resource; CI caches it.
 - Checked: on the reference build the engine reproduces PoB's numbers exactly
@@ -1120,7 +1198,7 @@ One session = one row. Each ends with a pushed build you can install from CI.
 | 12 | Endgame readiness check (§3.15, built 2026-11-28 as v0.19.0): a verdict per content from boss DPS, mapping damage per cast (DPS × debuff duration), max hits and self-damage margin; thresholds per league as data; map check from a copied map | Goratha's live build reads T16 ready, pinnacle slow, uber not ready, each with its deciding numbers; copying a "cannot regenerate" map says skip for a Righteous Fire build |
 | 13 | Dead passives and respec plan (§3.1), dead supports and cross-skill effects PoB doesn't count (§3.9), and the mana reservation check for every skill (§3.14 item 8) (built 2026-11-29 as v0.20.0): allocated points and support gems that change nothing, why, and what to use instead; every skill castable with the mana left | The level 91 test build lists Dreamer, Dynamo, Endurance and Potency of Will as dead (with the masteries Dreamer and Dynamo hold), keeps Expertise for dexterity, its respec plan matches the hand-made one (Acrimony, shield block cluster), and Combustion with Storm Brand is dead with Pact of Beidat suggested for the socket; Goratha's live build shows every skill paid in life and says a new Pact must go in a Lifetap group |
 | 14 | Atlas tree advisor (§3.16, first version built 2026-12-02 as v0.21.0): plans by goal and stage (progression, gear, currency, challenges) as sourced data, matched to the build's readiness and content fit, measured with the run tracker | For the owner's Righteous Fire build: a progression plan for the first 20 / 60 / 150 points and a farming plan that favours content where monsters come to you, each with its source and date |
-| later | Patch impact (§3.10, built 2026-11-18 as v0.18.0); Foulborn uniques (§3.12); PoE2 via PoB's PoE2 version; Claude explanations | — |
+| later | Patch impact (§3.10, built 2026-11-18 as v0.18.0); Foulborn uniques (§3.12); PoE2 (§3.18, built 2026-12-25 as v0.22.0) and its missing panels; Claude explanations | — |
 
 ## 8. Open questions
 

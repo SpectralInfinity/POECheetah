@@ -1,7 +1,7 @@
 import { change } from "./analysis";
 import { avoidsDrawbacks, goalGain, type Goal, type Mode } from "./goals";
 import type { Price } from "./market";
-import { drawbacks } from "./passives";
+import { dealsNoDamage, drawbacks } from "./passives";
 import type { Stats } from "./stats";
 
 /** A unique the engine tried in one slot (design doc §3.2). */
@@ -98,6 +98,7 @@ export function planUpgrades(
 ): UpgradePlan {
   const { budget, limit = 15, perSlot = 3 } = opts;
   const links = new Map(r.slots.map((s) => [s.slotName, s.links]));
+  const noDamage = dealsNoDamage(r.before);
   const advice: UpgradeAdvice[] = [];
   let unpriced = 0;
   for (const t of r.uniques) {
@@ -110,7 +111,7 @@ export function planUpgrades(
     if (budget !== undefined && price.chaos > budget) continue;
     const dps = change(r.before.CombinedDPS ?? 0, t.stats.CombinedDPS ?? 0);
     const ehp = change(r.before.TotalEHP ?? 0, t.stats.TotalEHP ?? 0);
-    const gain = goalGain(goal, dps, ehp);
+    const gain = noDamage ? ehp : goalGain(goal, dps, ehp);
     if (gain < MIN_GAIN || dps < -MAX_LOSS || ehp < -MAX_LOSS) continue;
     const costs = drawbacks(r.before, t.stats);
     if (avoidsDrawbacks(goal) && costs.length > 0) continue;
@@ -155,7 +156,7 @@ export function planUpgrades(
         .slice(0, perSlot),
     }))
     .filter((s) => s.upgrades.length > 0);
-  return { noDamage: !((r.before.CombinedDPS ?? 0) > 0), best, bySlot, unpriced };
+  return { noDamage, best, bySlot, unpriced };
 }
 
 export interface FlaskAdvice {
@@ -172,8 +173,11 @@ export interface FlaskAdvice {
 
 /** The best prefix and suffix for each magic flask, by the goal's gain over the same flask without mods. */
 export function flaskAdvice(r: UpgradeResult, goal: Goal): FlaskAdvice[] {
-  const gainOver = (base: Stats, s: Stats) =>
-    goalGain(goal, change(base.CombinedDPS ?? 0, s.CombinedDPS ?? 0), change(base.TotalEHP ?? 0, s.TotalEHP ?? 0));
+  const noDamage = dealsNoDamage(r.before);
+  const gainOver = (base: Stats, s: Stats) => {
+    const ehp = change(base.TotalEHP ?? 0, s.TotalEHP ?? 0);
+    return noDamage ? ehp : goalGain(goal, change(base.CombinedDPS ?? 0, s.CombinedDPS ?? 0), ehp);
+  };
   const top = (f: FlaskTrial, mods: FlaskMod[]) => {
     const best = mods
       .map((m) => ({ lines: m.lines, gain: gainOver(f.plain, m.stats) }))

@@ -29,7 +29,7 @@ jobs:
   test:
     name: Tests (Linux)
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25 # fetching both Path of Building versions takes a few minutes when not cached
     outputs:
       pob-key: ${{ steps.pob-key.outputs.key }}
     steps:
@@ -58,12 +58,14 @@ jobs:
       # CRLF checkouts and would give another key.
       - name: Path of Building cache key
         id: pob-key
-        run: echo "key=pob-$(tr -d '[:space:]' < src-tauri/pob-version.txt)-$(sha256sum scripts/fetch-pob.sh | cut -c1-16)" >> "$GITHUB_OUTPUT"
+        run: echo "key=pob-$(tr -d '[:space:]' < src-tauri/pob-version.txt)-pob2-$(tr -d '[:space:]' < src-tauri/pob2-version.txt)-$(sha256sum scripts/fetch-pob.sh | cut -c1-16)" >> "$GITHUB_OUTPUT"
 
       - name: Cache Path of Building
         uses: actions/cache@v4
         with:
-          path: src-tauri/pob
+          path: |
+            src-tauri/pob
+            src-tauri/pob2
           key: ${{ steps.pob-key.outputs.key }}
           enableCrossOsArchive: true
 
@@ -107,7 +109,9 @@ jobs:
       - name: Path of Building (cached by the Linux job)
         uses: actions/cache/restore@v4
         with:
-          path: src-tauri/pob
+          path: |
+            src-tauri/pob
+            src-tauri/pob2
           key: ${{ needs.test.outputs.pob-key }}
           enableCrossOsArchive: true
           fail-on-cache-miss: true

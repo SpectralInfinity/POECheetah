@@ -1,6 +1,6 @@
 //! Prints PoB's headline stats for a build XML file (a decoded PoB code):
 //! `cargo run --release --example stats -- build.xml [--all | --item item.txt | --analyse | --passives
-//!   | --upgrades [names.txt] | --rare SLOT | --compare target.xml | --calc | --audit | --skills | --mercenary | --readiness [map.txt] | --trials trials.json | --mods lines.txt] [--mode configured|conservative|boss] [--json out.json]`
+//!   | --upgrades [names.txt] | --rare SLOT | --compare target.xml | --calc | --audit | --skills | --mercenary | --readiness [map.txt] | --map-mods | --trials trials.json | --mods lines.txt] [--mode configured|conservative|boss] [--json out.json]`
 //! `--upgrades` without a file tries every unique PoB knows.
 
 use std::path::PathBuf;
@@ -8,7 +8,7 @@ use std::path::PathBuf;
 fn main() {
     let path = std::env::args().nth(1).expect("usage: stats <build.xml>");
     let xml = std::fs::read_to_string(&path).expect("read build XML");
-    let pob = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../pob");
+    let pob = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..").join(pob_engine::Game::of_build(&xml).pob_folder());
     let started = std::time::Instant::now();
     let engine = pob_engine::Engine::start(&pob).expect("start Path of Building");
     let loaded = std::time::Instant::now();
@@ -226,6 +226,13 @@ fn main() {
             println!("  all: net regen {:.0} DPS {:.0}", n(&r["map"]["all"]["NetLifeRegen"]), n(&r["map"]["all"]["CombinedDPS"]));
         }
         println!("readiness {:.1}s", t.elapsed().as_secs_f32());
+        return;
+    }
+    if args.iter().any(|a| a == "--map-mods") {
+        let t = std::time::Instant::now();
+        let r = engine.map_mods(&xml).expect("map mods");
+        write_json(&r);
+        println!("{} map mods {:.1}s", r["mods"].as_array().map_or(0, |a| a.len()), t.elapsed().as_secs_f32());
         return;
     }
     if args.iter().any(|a| a == "--mercenary") {

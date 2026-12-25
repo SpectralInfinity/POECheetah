@@ -45,7 +45,7 @@ const EQUIPMENT_RARITIES = new Set(["Normal", "Magic", "Rare", "Unique"]);
 
 /** Item classes with an equipment rarity that never go in a build's slots. */
 const NOT_WORN =
-  /^(Maps|Map Fragments|Misc Map Items|Stackable Currency|Divination Cards|Contracts|Blueprints|Heist .+|Trinkets|Expedition Logbooks|Incubators|Relics|Sanctum .+|Memories|Quest Items|Pieces|Atlas Upgrade Items)$/i;
+  /^(Maps|Map Fragments|Misc Map Items|Stackable Currency|Divination Cards|Contracts|Blueprints|Heist .+|Trinkets|Expedition Logbooks|Incubators|Relics|Sanctum .+|Memories|Quest Items|Pieces|Atlas Upgrade Items|Waystones|Tablets?)$/i;
 
 /** Whether copied item text is something a build might wear (so the clipboard watch checks it). */
 export function isEquipment(h: ItemHeader): boolean {

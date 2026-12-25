@@ -1,4 +1,6 @@
 //! Path of Building Community, run headless in embedded LuaJIT (design doc §5.1).
+//! The same engine runs PoE1's Path of Building or the PoE2 one, whichever
+//! folder it starts from; [`Game::of_build`] says which a build needs.
 //!
 //! PoB keeps global state and takes seconds to load its data, so one engine
 //! lives on its own thread for the life of the app and requests queue to it.
@@ -16,6 +18,34 @@ use serde::{Deserialize, Serialize};
 extern "C-unwind" {
     /// From vendor/luautf8 (compiled by build.rs); PoB requires it as "lua-utf8".
     fn luaopen_utf8(state: *mut mlua::ffi::lua_State) -> c_int;
+}
+
+/// The game a build is for. Each has its own Path of Building.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Game {
+    Poe1,
+    Poe2,
+}
+
+impl Game {
+    /// Reads the game from a build's XML: PoE2's Path of Building names its
+    /// root element `PathOfBuilding2`. Must match `gameOf` in src/core/game.ts.
+    pub fn of_build(xml: &str) -> Game {
+        if xml.contains("<PathOfBuilding2") {
+            Game::Poe2
+        } else {
+            Game::Poe1
+        }
+    }
+
+    /// The folder scripts/fetch-pob.sh puts this game's Path of Building in.
+    pub fn pob_folder(self) -> &'static str {
+        match self {
+            Game::Poe1 => "pob",
+            Game::Poe2 => "pob2",
+        }
+    }
 }
 
 /// What PoB calculated for a build.
@@ -281,6 +311,12 @@ impl Engine {
         self.json("readiness", vec![xml.into(), map_text.unwrap_or("").into()])
     }
 
+    /// Every red map mod PoB calculates and each map curse, one at a time on
+    /// the build (design doc §3.17): `{ base, mods: [{ key, lines, stats }] }`.
+    pub fn map_mods(&self, xml: &str) -> Result<serde_json::Value, String> {
+        self.json("mapMods", vec![xml.into()])
+    }
+
     /// Build cleanup (design doc §3.1, §3.9, §3.14 item 8): each allocated
     /// passive removed with what depends on it, each support gem disabled,
     /// every skill's facts and costs, reservations, and cross-skill effects
@@ -339,6 +375,7 @@ impl Api {
             "skills" => "list the skills",
             "trials" => "try the changes",
             "readiness" => "check endgame readiness",
+            "mapMods" => "try the map mods",
             "cleanup" => "check the build for unused parts",
             "mercenary" => "read the link skills",
             _ => "make a trade search",
@@ -378,13 +415,13 @@ fn start_lua(pob_dir: &str) -> Result<Api, String> {
     preload.set("lua-utf8", utf8).map_err(fail)?;
 
     let inflate_fn = lua
-        .create_function(|lua, data: mlua::String| match inflate(&data.as_bytes()) {
+        .create_function(|lua, data: mlua::LuaString| match inflate(&data.as_bytes()) {
             Some(out) => Ok(Value::String(lua.create_string(out)?)),
             None => Ok(Value::Nil),
         })
         .map_err(fail)?;
     let deflate_fn = lua
-        .create_function(|lua, data: mlua::String| lua.create_string(deflate(&data.as_bytes())))
+        .create_function(|lua, data: mlua::LuaString| lua.create_string(deflate(&data.as_bytes())))
         .map_err(fail)?;
 
     let api: Table = lua

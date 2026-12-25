@@ -22,7 +22,7 @@ const reviewDir = join(root, "docs/advice-review");
 const work = join(root, ".advice-review");
 mkdirSync(work, { recursive: true });
 
-if (!existsSync(join(root, "src-tauri/pob/VERSION"))) {
+if (!["pob", "pob2"].every((dir) => existsSync(join(root, "src-tauri", dir, "VERSION")))) {
   console.error("Path of Building isn't downloaded yet: run scripts/fetch-pob.sh first.");
   process.exit(1);
 }
@@ -30,6 +30,7 @@ if (!existsSync(join(root, "src-tauri/pob/VERSION"))) {
 // The app's own TypeScript, loaded through Vite so imports resolve as in the app.
 const vite = await createServer({ root, server: { middlewareMode: true }, appType: "custom", logLevel: "error" });
 const review = await vite.ssrLoadModule("/src/core/adviceReview.ts");
+const { gameOf } = await vite.ssrLoadModule("/src/core/game.ts");
 const codes = await vite.ssrLoadModule("/src/core/buildCode.ts");
 const compare = await vite.ssrLoadModule("/src/core/compare.ts");
 
@@ -50,7 +51,7 @@ for (const name of names) {
   execFileSync(engine, [join(work, `${name}.xml`), join(work, `${name}.json`)], { stdio: ["ignore", "ignore", "ignore"] });
   const dump = JSON.parse(readFileSync(join(work, `${name}.json`), "utf8"));
   const level = dump.conservative?.passives?.level ?? codes.readBuildSummary?.(xml)?.level ?? 100;
-  const mine = review.reviewItems(name, dump, level);
+  const mine = review.reviewItems(name, dump, level, gameOf(xml));
   items.push(...mine);
   console.log(`${name}: ${mine.length} pieces of advice (${Math.round((Date.now() - started) / 1000)} s)`);
 }
@@ -65,13 +66,13 @@ for (const f of sheets) Object.assign(grades, review.parseGrades(readFileSync(jo
 const sorted = Object.fromEntries(Object.keys(grades).sort().map((k) => [k, grades[k]]));
 writeFileSync(gradesFile, `${JSON.stringify(sorted, null, 1)}\n`);
 const { stillBad, ungraded, gone } = review.checkGrades(items, grades);
-const pob = readFileSync(join(root, "src-tauri/pob/VERSION"), "utf8").trim();
+const [pob, pob2] = ["pob", "pob2"].map((dir) => readFileSync(join(root, "src-tauri", dir, "VERSION"), "utf8").trim());
 const app = JSON.parse(readFileSync(join(root, "package.json"), "utf8")).version;
 const date = new Date().toISOString().slice(0, 10);
 const header = [
   `# Advice review, ${date}`,
   "",
-  `POE Cheetah ${app}, Path of Building ${pob}. ${items.length} pieces of advice for ${names.length} test builds;` +
+  `POE Cheetah ${app}, Path of Building ${pob} (PoE1) and ${pob2} (PoE2). ${items.length} pieces of advice for ${names.length} test builds;` +
     ` ${items.length - ungraded.length} graded, ${stillBad.length} graded bad and still given.`,
   "Grade them as described in `README.md` (next to this file).",
 ].join("\n");

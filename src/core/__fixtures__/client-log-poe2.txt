@@ -1,0 +1,9 @@
+2026/12/20 18:00:00 1000 2caa1afc [DEBUG Client 18136] Generating level 65 area "HideoutFelled" with seed 1
+2026/12/20 18:00:01 1001 775aed1e [INFO Client 18136] [SCENE] Set Source [(null)]
+2026/12/20 18:00:02 1002 775aed1e [INFO Client 18136] [SCENE] Set Source [Felled Hideout]
+2026/12/20 18:01:00 1060 2caa1afc [DEBUG Client 18136] Generating level 79 area "MapAugury" with seed 555
+2026/12/20 18:01:03 1063 775aed1e [INFO Client 18136] [SCENE] Set Source [Augury]
+2026/12/20 18:04:00 1240 3ef232c2 [INFO Client 18136] : Null_Trapper has been slain.
+2026/12/20 18:05:00 1300 3ef232c2 [INFO Client 18136] : Null_Trapper (Acolyte of Chayula) is now level 88
+2026/12/20 18:06:03 1363 2caa1afc [DEBUG Client 18136] Generating level 65 area "HideoutFelled" with seed 1
+2026/12/20 18:06:04 1364 775aed1e [INFO Client 18136] [SCENE] Set Source [Felled Hideout]

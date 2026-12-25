@@ -179,36 +179,60 @@ export interface Snapshot {
 }
 
 export interface Income {
-  /** Change from the first to the last snapshot, and per hour. */
+  /** Change from the first to the last snapshot, time away included. */
   change: number;
-  perHour: number;
+  /** Change per hour within play sessions; null until a session has two snapshots. */
+  perHour: number | null;
   /** Change since the snapshot before the last one. */
   lastChange: number | null;
-  /** Per map: the change over the snapshots' span divided by the maps run in it (run tracker). */
+  /** Per map in the latest play session: its change divided by the maps run in it (run tracker). */
   perMap: number | null;
   maps: number;
+}
+
+/** Snapshots further apart than this belong to different play sessions. */
+const SESSION_GAP_MS = 4 * 3_600_000;
+
+/** Snapshots (oldest first) split into play sessions. */
+function playSessions(list: Snapshot[]): Snapshot[][] {
+  const out: Snapshot[][] = [];
+  list.forEach((s, i) => {
+    if (i > 0 && s.at - list[i - 1].at <= SESSION_GAP_MS) out[out.length - 1].push(s);
+    else out.push([s]);
+  });
+  return out;
 }
 
 /**
  * Income from snapshots of the same tabs (design doc §3.5): the change in
  * value over time. Only snapshots of the same league and the same tab
  * choice compare; moving items between chosen and other tabs, or trading
- * them away, looks like income or loss too.
+ * them away, looks like income or loss too. Hours away from the game don't
+ * count, and the maps are compared only with the change made while running
+ * them: the run tracker knows only the latest play session.
  */
 export function income(snapshots: Snapshot[], runs: Run[] = []): Income | null {
   const list = [...snapshots].sort((a, b) => a.at - b.at);
   if (list.length < 2) return null;
-  const first = list[0];
   const last = list[list.length - 1];
-  const hours = (last.at - first.at) / 3_600_000;
-  const change = last.total - first.total;
-  const maps = runs.filter((r) => r.start >= first.at && r.end <= last.at).length;
+  const sessions = playSessions(list);
+  let earned = 0;
+  let hours = 0;
+  for (const s of sessions) {
+    earned += s[s.length - 1].total - s[0].total;
+    hours += (s[s.length - 1].at - s[0].at) / 3_600_000;
+  }
+
+  const latest = sessions[sessions.length - 1];
+  const played = runs.filter((r) => r.start >= latest[0].at && r.end <= last.at);
+  const firstStart = Math.min(...played.map((r) => r.start));
+  const baseline = latest.filter((s) => s.at <= firstStart).pop() ?? latest[0];
   return {
-    change,
-    perHour: hours > 0 ? change / hours : 0,
+    change: last.total - list[0].total,
+    perHour: hours > 0 ? earned / hours : null,
     lastChange: last.total - list[list.length - 2].total,
-    perMap: maps > 0 ? change / maps : null,
-    maps,
+    perMap: played.length > 0 ? (last.total - baseline.total) / played.length : null,
+    maps: played.length,
   };
 }
 
@@ -223,16 +247,35 @@ export function comparable(snapshots: Snapshot[]): Snapshot[] {
 
 // --- GGG's rate limits ------------------------------------------------------------------
 
+/** When GGG's last answer came, when the app's own requests were answered, and the time now (ms). */
+export interface RateTiming {
+  answeredAt: number;
+  requests: number[];
+  now: number;
+}
+
 /**
  * How many more requests GGG's limits allow now, from `X-Rate-Limit-Ip`
  * ("30:60:120,90:1800:600,…": hits:period:penalty) and its `-State`
- * ("1:60:0,…": hits so far). The app keeps a margin of 2 per rule.
+ * ("1:60:0,…": hits so far : period : seconds of penalty left). The app keeps
+ * a margin of 2 per rule. With `timing`, requests that have left a rule's
+ * period since the last answer, and a penalty that has ended, no longer count.
  */
-export function requestsLeft(rules: string | null | undefined, state: string | null | undefined, margin = 2): number {
+export function requestsLeft(rules: string | null | undefined, state: string | null | undefined, margin = 2, timing?: RateTiming): number {
   if (!rules || !state) return Number.POSITIVE_INFINITY;
-  const max = rules.split(",").map((r) => Number(r.split(":")[0]));
-  const used = state.split(",").map((r) => Number(r.split(":")[0]));
-  const penalty = state.split(",").some((r) => Number(r.split(":")[2]) > 0);
-  if (penalty) return 0;
-  return Math.max(0, Math.min(...max.map((m, i) => m - (used[i] ?? 0) - margin)));
+  const elapsed = timing ? timing.now - timing.answeredAt : 0;
+  const states = state.split(",").map((r) => r.split(":").map(Number));
+  if (states.some(([, , penalty]) => penalty * 1000 > elapsed)) return 0;
+  const left = rules.split(",").map((rule, i) => {
+    const [max, seconds] = rule.split(":").map(Number);
+    const period = seconds * 1000;
+    let used = states[i]?.[0] ?? 0;
+    if (timing && elapsed >= period) used = 0;
+    else if (timing) {
+      const expired = timing.requests.filter((at) => at > timing.answeredAt - period && at <= timing.now - period).length;
+      used = Math.max(0, used - expired);
+    }
+    return max - used - margin;
+  });
+  return Math.max(0, Math.min(...left));
 }

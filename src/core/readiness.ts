@@ -110,9 +110,10 @@ export const THRESHOLDS_330: Thresholds = {
   bossSkillSource: "PoB's boss skill presets and their notes (Data/BossSkills.lua)",
 };
 
-export type Verdict = "ready" | "slow" | "risky" | "not ready";
+/** "unknown": PoB calculates no damage for the main skill, so there is no DPS to judge. */
+export type Verdict = "ready" | "slow" | "unknown" | "risky" | "not ready";
 
-const ORDER: Verdict[] = ["ready", "slow", "risky", "not ready"];
+const ORDER: Verdict[] = ["ready", "slow", "unknown", "risky", "not ready"];
 const worst = (a: Verdict, b: Verdict): Verdict => (ORDER.indexOf(a) >= ORDER.indexOf(b) ? a : b);
 
 export interface ContentVerdict {
@@ -159,6 +160,12 @@ const selfDamage = (s: Stats) => n(s, "TotalBuildDegen") > 0;
 export const castingCost = (s: Stats) => n(s, "LifePerSecondCost");
 
 function dpsVerdict(value: number, band: DpsBand, label: string): { verdict: Verdict; reason: string } {
+  if (value <= 0)
+    return {
+      verdict: "unknown",
+      reason:
+        "The main skill deals no damage in Path of Building, so damage can't be judged. If another skill does your damage, choose it as the main skill.",
+    };
   if (value >= band.ready) return { verdict: "ready", reason: `${label} ${short(value)} (ready at ${short(band.ready)})` };
   if (value >= band.slow)
     return { verdict: "slow", reason: `${label} ${short(value)}: slow (ready at ${short(band.ready)})` };
@@ -221,7 +228,7 @@ function mapVerdict(
     if (stasis && n(stasis.stats, "NetLifeRegen") < 0)
       notes.push('Skip maps with "Players cannot Regenerate Life, Mana or Energy Shield": your self-damage would kill you.');
   }
-  notes.push(reflectNote(r.mapping));
+  if (score > 0) notes.push(reflectNote(r.mapping));
   return { content, verdict, reasons, notes, source: t.mapSource };
 }
 

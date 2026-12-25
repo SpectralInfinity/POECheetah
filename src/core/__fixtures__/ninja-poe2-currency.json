@@ -1,0 +1,2 @@
+{"core": {"items": [{"id": "divine", "name": "Divine Orb"}, {"id": "exalted", "name": "Exalted Orb"}], "rates": {"exalted": 250, "chaos": 20}, "primary": "divine", "secondary": "exalted"},
+ "lines": [{"id": "divine", "primaryValue": 1}, {"id": "exalted", "primaryValue": 0.004}]}

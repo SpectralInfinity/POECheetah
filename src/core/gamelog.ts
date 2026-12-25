@@ -3,6 +3,8 @@
 // damage or gear. Line formats from community parsers; the owner's log
 // confirms the area generation line ("[DEBUG Client N] Generating level 83
 // area "MapWorldsPark" with seed N"), so maps are told apart by id and seed.
+// PoE2 names the area entered as "[SCENE] Set Source [Name]" instead of "You
+// have entered Name." (from community tools; not yet seen on a real log here).
 
 export type LogEvent =
   | { kind: "generated"; at: number; level: number; areaId: string; seed: string }
@@ -27,9 +29,12 @@ export function parseLog(text: string): LogEvent[] {
       out.push({ kind: "generated", at, level: +x[1], areaId: x[2], seed: x[3] ?? "" });
     } else if ((x = msg.match(/^: You have entered (.+)\.$/))) {
       out.push({ kind: "entered", at, area: x[1] });
+    } else if ((x = msg.match(/^\[SCENE\] Set Source \[(.+)\]$/))) {
+      // "(null)" and "(unknown)" while loading, and act names, aren't areas.
+      if (!/^\(.*\)$|^Act \d+$/.test(x[1])) out.push({ kind: "entered", at, area: x[1] });
     } else if ((x = msg.match(/^: (\S+) has been slain\.$/))) {
       out.push({ kind: "slain", at, name: x[1] });
-    } else if ((x = msg.match(/^: (\S+) \((\w+)\) is now level (\d+)$/))) {
+    } else if ((x = msg.match(/^: (\S+) \(([^)]+)\) is now level (\d+)$/))) {
       out.push({ kind: "level", at, name: x[1], className: x[2], level: +x[3] });
     } else if ((x = msg.match(/^@(From|To) (?:<[^>]*> )?([^:]+): (.*)$/))) {
       out.push({ kind: "whisper", at, from: x[1] === "From", name: x[2], text: x[3] });
@@ -155,6 +160,8 @@ export function summarize(events: LogEvent[], character?: string | null, now?: n
   for (const e of events) {
     if (e.kind === "generated") pending = { areaId: e.areaId, level: e.level, seed: e.seed };
     else if (e.kind === "entered") {
+      // The area we're in already, named again: a log can hold both of the games' ways of saying it.
+      if (!pending && current?.area === e.area) continue;
       leave(e.at);
       const info = pending;
       pending = null;

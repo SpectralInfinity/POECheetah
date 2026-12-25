@@ -1,0 +1,103 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<PathOfBuilding2>
+	<Build level="90" targetVersion="0_1" className="Sorceress" ascendClassName="Stormweaver" mainSocketGroup="1" viewMode="CALCS">
+	</Build>
+	<Tree activeSpec="1">
+		<Spec treeVersion="1_0" classInternalId="7" ascendancyInternalId="Sorceress1" nodes="116,703,1543,2254,3215,3443,3823,4203,4456,4739,4748,4776,5257,5501,5703,6686,6715,8349,8397,8569,9642,10320,10552,11672,12488,12661,12925,13542,13673,14096,14363,14548,14666,15358,15618,15975,16367,17706,17973,18845,18895,19125,21336,21540,22290,22314,22359,22821,26821,27658,29502,30555,31644,32404,33254,34058,36286,36302,36479,36778,38338,40721,40783,41130,41372,42076,42077,44293,44484,44917,46034,46972,47177,47307,48030,48198,49046,49220,49759,51184,53941,53960,53975,54612,55104,55180,55507,55807,56045,56564,57710,59376,60692,61196,61338,62436,62841,62984,63064,64037,64789,65413,65437">
+			<Overrides/>
+		</Spec>
+	</Tree>
+	<Skills activeSkillSet="1">
+		<SkillSet id="1">
+			<Skill enabled="true" mainActiveSkill="1" includeInFullDPS="true">
+				<Gem nameSpec="Spark" gemId="Metadata/Items/Gems/SkillGemSpark" variantId="Spark" skillId="SparkPlayer" level="20" quality="20" enabled="true" enableGlobal1="true" count="1"/>
+				<Gem nameSpec="Controlled Destruction" gemId="Metadata/Items/Gems/SupportGemControlledDestruction" variantId="ControlledDestructionSupport" skillId="SupportControlledDestructionPlayer" level="1" quality="0" enabled="true" enableGlobal1="true" count="1"/>
+				<Gem nameSpec="Rapid Casting II" gemId="Metadata/Items/Gems/SupportGemArcaneTempoTwo" variantId="RapidCastingSupportTwo" skillId="SupportRapidCastingPlayerTwo" level="1" quality="0" enabled="true" enableGlobal1="true" count="1"/>
+			</Skill>
+			<Skill enabled="true" mainActiveSkill="1">
+				<Gem nameSpec="Orb of Storms" gemId="Metadata/Items/Gems/SkillGemOrbOfStorms" variantId="OrbOfStorms" skillId="OrbOfStormsPlayer" level="18" quality="0" enabled="true" enableGlobal1="true" count="1"/>
+			</Skill>
+		</SkillSet>
+	</Skills>
+	<Items activeItemSet="1">
+		<Item id="1">
+Rarity: RARE
+Storm Spire
+Sanctified Staff
+Item Level: 80
+Implicits: 0
+90% increased Spell Damage
+80% increased Lightning Damage
++4 to Level of all Lightning Spell Skills
+30% increased Cast Speed
+		</Item>
+		<Item id="2">
+Rarity: RARE
+Dread Cowl
+Beaded Circlet
+Item Level: 80
+Implicits: 0
++100 to maximum Life
++40% to Fire Resistance
++35% to Cold Resistance
+		</Item>
+		<Item id="3">
+Rarity: RARE
+Rune Shroud
+Cleric Vestments
+Item Level: 80
+Implicits: 0
+80% increased Energy Shield
++120 to maximum Life
++40% to Lightning Resistance
++30% to Cold Resistance
+		</Item>
+		<Item id="4">
+Rarity: RARE
+Oath Loop
+Sapphire Ring
+Item Level: 80
+Implicits: 1
++25% to Cold Resistance
+Adds 1 to 30 Lightning damage to Attacks
++60 to maximum Life
++30% to Fire Resistance
+		</Item>
+		<Item id="5">
+Rarity: RARE
+Vile Turn
+Topaz Ring
+Item Level: 80
+Implicits: 1
++25% to Lightning Resistance
++70 to maximum Mana
++35% to Fire Resistance
+		</Item>
+		<Item id="6">
+Rarity: MAGIC
+Ultimate Life Flask
+Item Level: 80
+Implicits: 0
+		</Item>
+		<Item id="7">
+Rarity: MAGIC
+Ruby Charm
+Item Level: 80
+Implicits: 0
+		</Item>
+		<ItemSet id="1" weaponSet="1">
+			<Slot name="Weapon 1" itemId="1" active="true"/>
+			<Slot name="Helmet" itemId="2" active="true"/>
+			<Slot name="Body Armour" itemId="3" active="true"/>
+			<Slot name="Ring 1" itemId="4" active="true"/>
+			<Slot name="Ring 2" itemId="5" active="true"/>
+			<Slot name="Flask 1" itemId="6" active="true"/>
+			<Slot name="Charm 1" itemId="7" active="true"/>
+		</ItemSet>
+	</Items>
+	<Config activeConfigSet="1">
+		<ConfigSet id="1" title="Default">
+			<Input name="conditionEnemyShocked" boolean="true"/>
+		</ConfigSet>
+	</Config>
+</PathOfBuilding2>

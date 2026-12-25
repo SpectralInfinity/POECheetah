@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { decodeBuildCode } from "../core/buildCode";
+import { decodeBuildCode, gameOfSummary } from "../core/buildCode";
 import { applyChoice } from "../core/compare";
 import { savedChoice } from "./choice";
 import { modeFor, type Goal, type Mode } from "../core/goals";
@@ -13,13 +13,14 @@ import {
   type ItemHeader,
   type ItemTrial,
 } from "../core/itemCheck";
-import { formatPrice, tradeSearchUrl, uniqueQuery } from "../core/market";
+import type { Game } from "../core/game";
+import { formatPrice, tradeUrl, uniqueQuery } from "../core/market";
 import { diffStats } from "../core/stats";
 import { sqlBuildStore, type BuildStore } from "../data/builds";
 import { isTauri, openDb } from "../data/db";
 import { openItemCheckWindow, readClipboard } from "./clipboard";
 import { message } from "./format";
-import { loadUniqueMarket, openLink, savedLeague } from "./market";
+import { leagueInUse, loadUniqueMarket, openLink } from "./market";
 import { FindingItem, StatChangeList } from "./parts";
 import { tryItem } from "./pob";
 import { readBodyPart, type CandidateVerdict } from "../core/wickerman";
@@ -34,7 +35,10 @@ export interface CheckContext {
   /** The saved build's id (its Wickerman parts are kept per build). */
   buildId: number;
   buildName: string;
+  game: Game;
   code: string;
+  /** The tier and main skill chosen for the build, as text: another one means checking again. */
+  variant?: string;
   level: number;
   goal: Goal;
   mode: Mode;
@@ -48,17 +52,18 @@ interface Checked {
   mode: Mode;
   level: number;
   buildName: string;
+  game: Game;
   league: string;
   /** A unique's poe.ninja price, as text ("~30c"); null when not a unique or not listed. */
   price: string | null;
 }
 
-async function uniquePrice(header: ItemHeader | null, league: string): Promise<string | null> {
+async function uniquePrice(header: ItemHeader | null, league: string, game: Game): Promise<string | null> {
   if (header?.rarity !== "Unique" || !league) return null;
   try {
-    const market = await loadUniqueMarket(league);
+    const market = await loadUniqueMarket(league, game);
     const p = market.prices.price(header.name, header.base ?? undefined);
-    return p ? `~${formatPrice(p.chaos, market.divine)}${p.thin ? " (few listed)" : ""}` : null;
+    return p ? `~${formatPrice(p.chaos, market.divine, game)}${p.thin ? " (few listed)" : ""}` : null;
   } catch {
     return null;
   }
@@ -81,7 +86,7 @@ function useItemCheck() {
     setError("");
     try {
       // A 3.30 Wickerman body part: its worth over the part in its slot (design doc §3.13).
-      const part = readBodyPart(text);
+      const part = ctx.game === "poe1" ? readBodyPart(text) : null;
       if (part) {
         const j = await judgeWickerman(ctx.buildId, ctx.code, ctx.mode, ctx.goal, savedWickerman(ctx.buildId), part);
         if (run !== latest.current) return;
@@ -92,13 +97,17 @@ function useItemCheck() {
       const header = readItemHeader(text);
       const [trial, price] = await Promise.all([
         tryItem(applyChoice(await decodeBuildCode(ctx.code), savedChoice(ctx.buildId)), text, ctx.mode),
-        uniquePrice(header, ctx.league),
+        uniquePrice(header, ctx.league, ctx.game),
       ]);
       if (run !== latest.current) return;
       setBodyPart(null);
-      setChecked({ text, header, trial, mode: ctx.mode, level: ctx.level, buildName: ctx.buildName, league: ctx.league, price });
+      setChecked({ text, header, trial, mode: ctx.mode, level: ctx.level, buildName: ctx.buildName, game: ctx.game, league: ctx.league, price });
     } catch (e) {
-      if (run === latest.current) setError(message(e));
+      if (run !== latest.current) return;
+      // The last item's answer must not stand under this one's error.
+      setChecked(null);
+      setBodyPart(null);
+      setError(message(e));
     } finally {
       if (run === latest.current) setBusy(false);
     }
@@ -146,10 +155,10 @@ function CheckResult({ checked, goal, compact }: { checked: Checked; goal: Goal;
   const title = header ? [header.name, header.base].filter(Boolean).join(", ") : checked.trial.item;
   const best = c.best;
   const others = c.slots.filter((s) => s !== best);
-  const beforeFindings = checkBuild(checked.trial.before, checked.level);
-  const tradeUrl =
+  const beforeFindings = checkBuild(checked.trial.before, checked.level, checked.game);
+  const tradeQuery =
     header?.rarity === "Unique" && header.base && checked.league
-      ? tradeSearchUrl(checked.league, uniqueQuery(header.name, header.base))
+      ? uniqueQuery(header.name, header.base)
       : null;
 
   return (
@@ -167,11 +176,11 @@ function CheckResult({ checked, goal, compact }: { checked: Checked; goal: Goal;
           Needs level {c.tooHigh.needs}; {checked.buildName} is level {c.tooHigh.level}.
         </p>
       )}
-      {(checked.price || tradeUrl) && (
+      {(checked.price || tradeQuery) && (
         <p className="small">
           {checked.price && <>Worth {checked.price} on poe.ninja. </>}
-          {tradeUrl && (
-            <button type="button" className="link" onClick={() => openLink(tradeUrl)}>
+          {tradeQuery && (
+            <button type="button" className="link" onClick={() => tradeUrl(checked.game, checked.league, tradeQuery).then(openLink).catch(() => {})}>
               Trade search
             </button>
           )}
@@ -186,7 +195,7 @@ function CheckResult({ checked, goal, compact }: { checked: Checked; goal: Goal;
           )
         : c.slots.map((slot) => {
             const changes = diffStats(checked.trial.before, slot.stats);
-            const { added, removed } = diffFindings(beforeFindings, checkBuild(slot.stats, checked.level));
+            const { added, removed } = diffFindings(beforeFindings, checkBuild(slot.stats, checked.level, checked.game));
             return (
               <div key={slot.slot} className="trial">
                 <h4>
@@ -245,10 +254,10 @@ export function ItemCheckPanel(props: { ctx: CheckContext; disabled: boolean }) 
     run(copied);
   });
 
-  // Another calculation mode (goal or assumptions switch) or a new build version: check the item again.
+  // Another calculation mode (goal or assumptions switch), tier, main skill or build version: check the item again.
   useEffect(() => {
     if (lastText.current) void check(lastText.current, ctxRef.current);
-  }, [ctx.mode, ctx.code, check]);
+  }, [ctx.mode, ctx.goal, ctx.code, ctx.variant, check]);
 
   async function popOut() {
     setPopError("");
@@ -305,6 +314,8 @@ export function ItemCheckWindow() {
   const [noBuild, setNoBuild] = useState(false);
   const [startError, setStartError] = useState("");
   const { checked, bodyPart, busy, error, check } = useItemCheck();
+  const lastText = useRef<string | null>(null);
+  const lastBuild = useRef<number | null>(null);
 
   useEffect(() => {
     document.title = "POE Cheetah · Item check";
@@ -320,21 +331,24 @@ export function ItemCheckWindow() {
   // The build and settings are read for every item, so switching them in the main window applies at once.
   const checkActive = useCallback(
     async (text: string) => {
+      lastText.current = text;
       if (!store) return;
       const id = await store.activeId();
       const build = (await store.list()).find((b) => b.id === id);
       setNoBuild(!build);
+      lastBuild.current = build?.id ?? null;
       if (!build) return;
       const g = savedGoal();
       setGoal(g);
       await check(text, {
         buildId: build.id,
         buildName: build.name,
+        game: gameOfSummary(build.latest.summary),
         code: build.latest.code,
         level: build.latest.summary.level,
         goal: g,
         mode: modeFor(g, savedCountAssumptions()),
-        league: savedLeague() ?? "",
+        league: leagueInUse(gameOfSummary(build.latest.summary)) ?? "",
       });
     },
     [store, check],
@@ -342,14 +356,16 @@ export function ItemCheckWindow() {
 
   useClipboardItems(watching && store !== null, (text) => void checkActive(text));
 
-  const lastText = checked?.text;
   useEffect(
     () =>
-      onSettingsChanged(() => {
-        if (lastText) void checkActive(lastText);
-        else setGoal(savedGoal());
-      }),
-    [lastText, checkActive],
+      onSettingsChanged(
+        () => {
+          if (lastText.current) void checkActive(lastText.current);
+          else setGoal(savedGoal());
+        },
+        () => lastBuild.current,
+      ),
+    [checkActive],
   );
 
   return (

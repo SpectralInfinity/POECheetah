@@ -97,6 +97,18 @@ describe("readiness", () => {
     expect(readiness(result({ mapping: burnBuild({ LifePerSecondCost: 1000 }) }))[0].reasons[0]).toMatch(/lose 100 life\/s while casting nonstop.*even with no map mods/);
   });
 
+  it("doesn't judge damage when the main skill deals none, but still judges survival", () => {
+    const none = (over = {}) => burnBuild({ CombinedDPS: 0, TotalDot: 0, TotalBuildDegen: 0, ...over });
+    const r = result({ mapping: none(), pinnacle: none(), uber: none(), juiced: none(), bossSkills: [skill("Shaper Slam", 1.5, 0.6)] });
+    const [t16, juiced, pinnacle, uber] = readiness(r);
+    expect([t16.verdict, juiced.verdict, pinnacle.verdict]).toEqual(["unknown", "unknown", "unknown"]);
+    expect(t16.reasons[0]).toMatch(/deals no damage in Path of Building/);
+    expect(t16.notes.join(" ")).not.toMatch(/Reflect/);
+    expect(uber.verdict).toBe("risky");
+    expect(uber.reasons[0]).toMatch(/One hit kills you/);
+    expect(readiness({ ...r, mapping: none({ TotalBuildDegen: 400, NetLifeRegen: -50 }) })[0].verdict).toBe("not ready");
+  });
+
   it("ignores sustain for a build without self-damage", () => {
     const calm = burnBuild({ TotalBuildDegen: 0, NetLifeRegen: 0 });
     const [t16, juiced] = readiness(result({ mapping: calm, juiced: calm }));

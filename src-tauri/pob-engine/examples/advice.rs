@@ -21,7 +21,7 @@ fn main() {
         }
     };
     let xml = std::fs::read_to_string(input).expect("read build XML");
-    let pob = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../pob");
+    let pob = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..").join(pob_engine::Game::of_build(&xml).pob_folder());
     let engine = Engine::start(&pob).expect("start Path of Building");
 
     // Each part on its own: one that fails is recorded, the rest still run.

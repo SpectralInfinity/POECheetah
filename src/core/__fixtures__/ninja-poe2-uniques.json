@@ -1,0 +1,6 @@
+{"lines": [
+ {"id": 1, "name": "Le Heup of All", "baseType": "Iron Ring", "primaryValue": 0.02, "listingCount": 200},
+ {"id": 2, "name": "Kaom's Heart", "baseType": "Conqueror Plate", "primaryValue": 2, "listingCount": 40},
+ {"id": 3, "name": "Kaom's Heart", "baseType": "Conqueror Plate", "primaryValue": 0.5, "listingCount": 9, "corrupted": true},
+ {"id": 4, "name": "No Price", "baseType": "Iron Ring"}
+]}

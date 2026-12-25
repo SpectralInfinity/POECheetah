@@ -24,6 +24,12 @@ describe("passive advisor", () => {
     expect(plan.passives[2].dps).toBeCloseTo(0.12);
   });
 
+  it("counts the points each game's quests give", () => {
+    // 89 for level 90, 2 extra, and 23 (PoE1) or 24 (PoE2) from quests.
+    expect(planPassives(result([]), "damage").available).toBe(114);
+    expect(planPassives(result([]), "damage", 10, "poe2").available).toBe(115);
+  });
+
   it("switches goal: defence ranks by effective HP, balanced averages both", () => {
     const dmg = node({ name: "Dmg", stats: { CombinedDPS: 1100 } });
     const life = node({ name: "Life", stats: { TotalEHP: 10_500, Life: 3150 } });
@@ -38,6 +44,17 @@ describe("passive advisor", () => {
     const glass = node({ name: "Glass", stats: { CombinedDPS: 1500, FireResist: 60 } });
     const both = node({ name: "Both", stats: { CombinedDPS: 1060, TotalEHP: 10_600 } });
     expect(planPassives(result([glass, both]), "bossing").passives.map((p) => p.name)).toEqual(["Both"]);
+  });
+
+  it("ranks by effective HP for every goal when the main skill deals no damage", () => {
+    const life = node({ name: "Life", stats: { CombinedDPS: 0, TotalEHP: 10_500 } });
+    const r = { ...result([life]), before: { ...before, CombinedDPS: 0 } };
+    for (const goal of ["damage", "balanced", "bossing", "defence"] as const) {
+      const plan = planPassives(r, goal);
+      expect(plan.noDamage).toBe(true);
+      expect(plan.passives.map((p) => p.name)).toEqual(["Life"]);
+      expect(plan.passives[0].score).toBeCloseTo(0.05);
+    }
   });
 
   it("never recommends a resist drop or a sharp life loss for Balanced, and flags them otherwise", () => {

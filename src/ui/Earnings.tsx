@@ -234,8 +234,8 @@ export function Earnings(props: { league: string }) {
             {inc && (
               <>
                 <div className="stat">
-                  <dt>Per hour</dt>
-                  <dd>{money(inc.perHour, divine)}</dd>
+                  <dt>Per hour played</dt>
+                  <dd>{inc.perHour === null ? "Not known yet" : money(inc.perHour, divine)}</dd>
                 </div>
                 <div className="stat">
                   <dt>Since the first snapshot</dt>
@@ -243,7 +243,7 @@ export function Earnings(props: { league: string }) {
                 </div>
                 {inc.perMap !== null && (
                   <div className="stat">
-                    <dt>Per map ({inc.maps})</dt>
+                    <dt>Per map ({inc.maps} this session)</dt>
                     <dd>{money(inc.perMap, divine)}</dd>
                   </div>
                 )}
@@ -287,7 +287,9 @@ export function Earnings(props: { league: string }) {
           <p className="muted small">
             Income is the change in value of the chosen tabs, at today's prices when each snapshot was taken: moving
             items in or out of them, buying or selling, also counts. Rares, gems and maps have no poe.ninja price and
-            count at nothing. Only snapshots of the same league and tabs compare.
+            count at nothing. Only snapshots of the same league and tabs compare. A gap of over 4 hours
+            between snapshots counts as time away: the hourly
+            figure leaves it out, and needs two snapshots in one play session.
           </p>
         </div>
       )}

@@ -17,8 +17,10 @@ Public builds the owner chose as test builds (not their characters).
 | File | Build | Main skill | Good for |
 |---|---|---|---|
 | `goratha-fireball-radiation-rf.txt` | Goratha's 3.30 league start (shared publicly with his videos, code as of 2026-11-15): Scion / Reliquarian, life stacking | Fireball of Radiation (PoB 2.67.2 doesn't know it yet: plain Fireball or Fire Trap stands in, labelled "THIS IS FIREBALL"); Righteous Fire and Fire Trap with it | Build tiers (§3.14): five trees, skill sets and item sets with matching titles (Leveling 1-28, 28-60, 68+, Red Maps, Chase Setup; Chase Setup unfinished); an auto-cast main skill (Fireball on Spellslinger); Full DPS (Red Maps ticks Fire Trap and Righteous Fire) |
+| `null-trap-chayula.txt` | **PoE2.** jungroan's Null Trap guide (Mobalytics export the owner sent, 2026-12-25): Monk / Acolyte of Chayula, Chaos Inoculation | None: the export left out the traps and the weapon | PoE2 (§3.18): an incomplete export (no damage, 19 campaign rewards missing, Spirit −70); defences: energy shield 4,665, effective HP 10,964 |
+| `null-trap-chayula-real-traps.txt` | **PoE2.** The same build with the trap weapon and gem links the owner sent, plus campaign rewards and two ascendancy choices filled in by hand (assumed: Choice of Power, Weaving Cold) | Null Trap | PoE2 damage advice; reference (v0.28.0): average hit 146,525, energy shield 4,665, effective HP 12,096, resistances 75/75/75, Spirit 10 free |
 
-Notes on that build from his league start update (2026-11-15), for checking
+Notes on Goratha's build from his league start update (2026-11-15), for checking
 the app's advice against what he plays:
 
 - Fireball of Radiation doesn't hit: it pierces, scales very well with gem
