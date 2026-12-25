@@ -193,10 +193,23 @@ local function questRewardsMissing()
 	return missing
 end
 
+--- PoE2: passives with a choice of effects where the code doesn't say which was
+--- picked. PoB then counts every option at once, even ones that exclude each
+--- other. How many there are; nil for PoE1.
+local function choicesMissing()
+	if not poe2 then return nil end
+	local missing = 0
+	for id, node in pairs(build.spec.allocNodes) do
+		if node.isMultipleChoiceVariant and not build.spec.hashOverrides[id] then missing = missing + 1 end
+	end
+	return missing
+end
+
 function api.loadBuild(xmlText)
 	load(xmlText)
 	local stats = numericStats(build.calcsTab.mainOutput)
 	stats.QuestRewardsMissing = questRewardsMissing()
+	stats.ChoicesMissing = choicesMissing()
 	stats.MinionMissing = minionMissing()
 	return { stats = stats, mainSkill = mainSkillName(), messages = messages, pobVersion = pobVersion }
 end

@@ -104,6 +104,12 @@ describe("build health check", () => {
     expect(checkBuild({ ...poe2, QuestRewardsMissing: 2 }, 90, "poe2").map((x) => x.id)).not.toContain("quest-rewards");
   });
 
+  it("says when a PoE2 code leaves out which effect of a passive was picked", () => {
+    const f = checkBuild({ ...covered, ChoicesMissing: 2 }, 90, "poe2");
+    expect(f.find((x) => x.id === "choices")?.title).toBe("2 passives' choices aren't in this code");
+    expect(checkBuild({ ...covered, ChoicesMissing: 0 }, 90, "poe2").map((x) => x.id)).not.toContain("choices");
+  });
+
   it("doesn't warn a Chaos Inoculation build about chaos resistance", () => {
     const { ChaosMaximumHitTaken: _, ...ci } = { ...covered, Life: 1, ChaosResist: -21 };
     expect(checkBuild(ci, 90).map((x) => x.id)).not.toContain("res-Chaos");

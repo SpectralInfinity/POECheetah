@@ -815,6 +815,9 @@ How PoE2 differs in the engine and the advice:
 - Permanent campaign rewards (Spirit, resistances, life) are tree nodes there.
   They are never recommended as passives; when a level 65+ build has five or
   more unallocated, the health check says its stats show too low.
+- Some passives offer a choice of effects. A code without the choice makes PoB
+  count every option, so the health check asks for it (on the owner's Null Trap
+  build it cut the damage to about a third).
 - 24 passive points from quests (PoE1: 23), 8 ascendancy points, weapon-set
   points counted once, no masteries, no pantheon.
 - Support gems are cut from uncut gems, so only lineage supports get a price.

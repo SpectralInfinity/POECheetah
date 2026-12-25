@@ -73,6 +73,15 @@ export function checkBuild(s: Stats, level: number, game: Game = "poe1"): Findin
       "Path of Building keeps the campaign's permanent rewards (Spirit, resistances, life) as nodes beside the passive tree, and most are unallocated here, so those stats show too low. Allocate the ones you have, then paste the code again.",
     );
   }
+  const choices = s.ChoicesMissing ?? 0;
+  if (choices > 0) {
+    add(
+      "warning",
+      "choices",
+      choices === 1 ? "A passive's choice isn't in this code" : `${choices} passives' choices aren't in this code`,
+      "Some passives let you pick one of several effects, and this code doesn't say which you picked. Path of Building then counts all of them, so damage and defences can be far off. Pick them in Path of Building's tree (look at your ascendancy first), then paste the code again.",
+    );
+  }
   if ((s.SpiritUnreserved ?? 0) < 0) {
     const why = rewardsLeftOut ? " The missing campaign rewards may explain it." : "";
     add("warning", "spirit", "Not enough Spirit", `Your persistent skills reserve ${num(-s.SpiritUnreserved)} more Spirit than you have, so they can't all be active.${why}`);

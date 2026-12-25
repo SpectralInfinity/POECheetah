@@ -567,6 +567,25 @@ fn calculates_a_poe2_build() {
     assert_eq!(build.stats["QuestRewardsMissing"], 19.0);
 }
 
+/// Made up: an Acolyte of Chayula whose passives include one with a choice of effects.
+#[test]
+fn counts_poe2_passives_whose_choice_is_missing() {
+    let Some(dir) = pob_dir_of(Game::Poe2) else { return };
+    let engine = Engine::start(&dir).expect("engine starts");
+    let build = |overrides: &str| {
+        format!(
+            r#"<PathOfBuilding2>
+<Build level="90" targetVersion="0_1" className="Monk" ascendClassName="Acolyte of Chayula" mainSocketGroup="1"/>
+<Tree activeSpec="1"><Spec treeVersion="1_0" classInternalId="10" ascendancyInternalId="Monk3" nodes="1347,50098,47344,3781">{overrides}</Spec></Tree>
+<Skills activeSkillSet="1"><SkillSet id="1"/></Skills><Items activeItemSet="1"><ItemSet id="1"/></Items><Config/>
+</PathOfBuilding2>"#
+        )
+    };
+    let missing = |xml: &str| engine.load_build(xml).expect("build loads").stats["ChoicesMissing"];
+    assert_eq!(missing(&build("")), 1.0);
+    assert_eq!(missing(&build(r#"<Overrides><VariantOverride nodeId="3781" effectId="48096"/></Overrides>"#)), 0.0);
+}
+
 #[test]
 fn analyses_a_poe2_build_without_a_pantheon() {
     let Some(dir) = pob_dir_of(Game::Poe2) else { return };
