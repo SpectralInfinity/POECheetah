@@ -253,6 +253,14 @@ impl Engine {
         self.json("upgrades", vec![xml.into(), mode.as_str().into(), uniques.into()])
     }
 
+    /// The build with each set of uniques worn together (design doc §3.21),
+    /// with the config in `mode`: `sets` is a list of lists of
+    /// `{ name, base, slotName }`. Returns `{ stats, removed }` per set, in
+    /// order; no `stats` when its items can't be worn together.
+    pub fn item_sets(&self, xml: &str, mode: Mode, sets: &serde_json::Value) -> Result<serde_json::Value, String> {
+        self.json("itemSets", vec![xml.into(), mode.as_str().into(), sets.clone()])
+    }
+
     /// PoB's weighted trade search for a rare in `slot` (PoB's slot name,
     /// e.g. "Ring 1"). Tests every trade mod in the slot: seconds per slot.
     pub fn rare_search(&self, xml: &str, mode: Mode, slot: &str, weights: &[StatWeight]) -> Result<RareSearch, String> {
@@ -368,6 +376,7 @@ impl Api {
             "analyse" => "analyse the build",
             "passives" => "check passives",
             "upgrades" => "try items",
+            "itemSets" => "try items together",
             "calculate" => "calculate the build",
             "compare" => "compare the builds",
             "audit" => "audit the build",

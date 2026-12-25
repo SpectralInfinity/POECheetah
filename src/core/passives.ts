@@ -93,6 +93,13 @@ export function drawbacks(before: Stats, after: Stats): string[] {
     const b = after[key];
     if (a !== undefined && b !== undefined && a > 0 && change(a, b) < -SHARP_DROP) out.push(`${label} ${hit(a)} → ${hit(b)}`);
   }
+  out.push(...unmetAttributes(before, after));
+  return out;
+}
+
+/** Attribute requirements a change leaves unmet that were met before: something can't be worn or used. */
+export function unmetAttributes(before: Stats, after: Stats): string[] {
+  const out: string[] = [];
   for (const attr of ["Str", "Dex", "Int"]) {
     const req = after[`Req${attr}`];
     const had = (before[attr] ?? 0) >= (before[`Req${attr}`] ?? 0);

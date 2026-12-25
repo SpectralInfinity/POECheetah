@@ -68,11 +68,11 @@ export interface UpgradeAdvice extends UniqueTrial {
 }
 
 /** Below this gain an item isn't worth buying. */
-const MIN_GAIN = 0.01;
+export const MIN_GAIN = 0.01;
 /** Prices under 1c count as 1c, so near-free items don't swamp the ranking. */
-const MIN_PRICE = 1;
+export const MIN_PRICE = 1;
 /** Losing more than this share of DPS or effective HP isn't an upgrade for any goal. */
-const MAX_LOSS = 0.3;
+export const MAX_LOSS = 0.3;
 /** Best buys per kind of slot (flasks, rings, jewels…), so one kind doesn't fill the list. */
 const PER_KIND = 2;
 

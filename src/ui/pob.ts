@@ -10,6 +10,7 @@ import type { PassiveCandidate, PassiveResult } from "../core/passives";
 import type { MapModsResult } from "../core/mapSearch";
 import type { ReadinessResult } from "../core/readiness";
 import type { CleanupResult } from "../core/cleanup";
+import type { SetPiece, SetTrial } from "../core/budgetSet";
 import type { UniqueTrial, UpgradeResult } from "../core/upgrades";
 import type { Stats } from "../core/stats";
 import { gameOf, type Game } from "../core/game";
@@ -62,6 +63,12 @@ export async function passives(xml: string, mode: Mode): Promise<PassiveResult> 
 export async function upgrades(xml: string, mode: Mode, uniques: string[]): Promise<UpgradeResult> {
   if (!isTauri()) return previewUpgrades(xml, mode, uniques);
   return invoke<UpgradeResult>("pob_upgrades", { xml, mode, uniques });
+}
+
+/** Sets of uniques, each worn together, in `mode` (milliseconds a set). */
+export async function itemSets(xml: string, mode: Mode, sets: SetPiece[][]): Promise<SetTrial[]> {
+  if (!isTauri()) return previewItemSets(xml, mode, sets);
+  return invoke<SetTrial[]>("pob_item_sets", { xml, mode, sets });
 }
 
 /** PoB's weighted trade search for a rare in one slot (a few seconds); the trade query as JSON. */
@@ -297,6 +304,20 @@ function previewPassives(xml: string, mode: Mode): PassiveResult {
       }),
     ],
   };
+}
+
+/** Browser preview: each item's own change, added up. */
+function previewItemSets(xml: string, mode: Mode, sets: SetPiece[][]): SetTrial[] {
+  const { before, uniques } = previewUpgrades(xml, mode, [...new Set(sets.flat().map((p) => p.name))]);
+  return sets.map((set) => {
+    const stats: Stats = { ...before };
+    for (const p of set) {
+      const one = uniques.find((u) => u.name === p.name && u.base === p.base && u.slotName === p.slotName);
+      if (!one) return { removed: [] };
+      for (const k of Object.keys(stats)) stats[k] += (one.stats[k] ?? before[k]) - before[k];
+    }
+    return { stats, removed: [] };
+  });
 }
 
 function previewUpgrades(xml: string, mode: Mode, names: string[]): UpgradeResult {

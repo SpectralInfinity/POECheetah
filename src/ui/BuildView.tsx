@@ -11,7 +11,7 @@ import { formatStat } from "../core/stats";
 import type { BuildVersion, SavedBuild } from "../data/builds";
 import { describeBuild, message, MODE_TEXT, when } from "./format";
 import { loadLeagues, savedLeague, saveLeague, saveLeagueInUse } from "./market";
-import { audit, calculate, cleanupCheck, type PobResult } from "./pob";
+import { audit, calculate, cleanupCheck, itemSets, type PobResult } from "./pob";
 import { saveChoice, savedChoice } from "./choice";
 import { AtlasPanel } from "./Atlas";
 import { BuildAudit } from "./Audit";
@@ -386,6 +386,7 @@ export function BuildView(props: {
             league={league}
             disabled={props.disabled}
             onRun={onUpgrades}
+            onTrySets={(m, sets) => run((x) => itemSets(x, m, sets))()}
             onRareSearch={(m, slot, weights) => run((x) => props.onRareSearch(x, m, slot, weights))()}
           />
         )}

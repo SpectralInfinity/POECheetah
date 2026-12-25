@@ -119,6 +119,14 @@ async fn pob_upgrades(app: tauri::AppHandle, xml: String, mode: Mode, uniques: V
         .map_err(|e| format!("Path of Building stopped: {e}"))?
 }
 
+/// Sets of uniques worn together (budget upgrade sets).
+#[tauri::command]
+async fn pob_item_sets(app: tauri::AppHandle, xml: String, mode: Mode, sets: serde_json::Value) -> Result<serde_json::Value, String> {
+    tauri::async_runtime::spawn_blocking(move || engine_for(&app, &xml)?.item_sets(&xml, mode, &sets))
+        .await
+        .map_err(|e| format!("Path of Building stopped: {e}"))?
+}
+
 /// PoB's weighted trade search for a rare in one slot.
 #[tauri::command]
 async fn pob_rare_search(
@@ -378,6 +386,7 @@ pub fn run() {
             pob_analyse,
             pob_passives,
             pob_upgrades,
+            pob_item_sets,
             pob_rare_search,
             pob_calculate_mode,
             pob_compare,
