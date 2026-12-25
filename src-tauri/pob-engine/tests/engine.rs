@@ -179,6 +179,15 @@ fn witch_with_flask() -> String {
         .replace("<Config/>", "<Config><Input name=\"conditionEnemyShocked\" boolean=\"true\"/><Input name=\"conditionShockEffect\" number=\"50\"/></Config>")
 }
 
+/// The Fireball witch holding a shield and nothing in the main hand.
+fn with_shield() -> String {
+    include_str!("fixtures/fireball-witch.xml").replace(
+        "<ItemSet id=\"1\"/>",
+        "<Item id=\"1\">Rarity: RARE\nTest Wall\nSplintered Tower Shield\n+500 to Armour\n</Item>\
+         <ItemSet id=\"1\"><Slot name=\"Weapon 2\" itemId=\"1\"/></ItemSet>",
+    )
+}
+
 #[test]
 fn modes_clear_assumptions_and_leave_the_build_unchanged() {
     let Some(dir) = pob_dir() else { return };
@@ -234,6 +243,49 @@ fn tries_uniques_and_ranks_flask_mods() {
     assert!(!flasks[0]["suffixes"].as_array().unwrap().is_empty());
 
     assert_eq!(engine.load_build(&xml).expect("build loads again").stats, before.stats);
+}
+
+#[test]
+fn calculates_sets_of_uniques_worn_together() {
+    let Some(dir) = pob_dir() else { return };
+    let engine = Engine::start(&dir).expect("engine starts");
+    let xml = witch_with_flask();
+    let before = engine.load_build(&xml).expect("build loads");
+    let piece = |name: &str, base: &str, slot: &str| serde_json::json!({ "name": name, "base": base, "slotName": slot });
+    let kaom = piece("Kaom's Heart", "Glorious Plate", "Body Armour");
+    let ring = |slot| piece("Le Heup of All", "Iron Ring", slot);
+    let shield = piece("Lioneye's Remorse", "Pinnacle Tower Shield", "Weapon 2");
+    let bow = piece("Death's Harp", "Death Bow", "Weapon 1");
+    let sets = serde_json::json!([[], [kaom], [ring("Ring 1")], [kaom, ring("Ring 1"), ring("Ring 2")], [bow, shield], [piece("Not A Real Unique", "Iron Ring", "Ring 1")]]);
+    let results = engine.item_sets(&xml, Mode::Configured, &sets).expect("sets");
+    let life = |i: usize| results[i]["stats"]["Life"].as_f64().expect("a set that can be worn");
+
+    assert_eq!(life(0), before.stats["Life"], "an empty set is the build itself");
+    let names = ["Kaom's Heart", "Le Heup of All"].map(String::from);
+    let trials = engine.upgrades(&xml, Mode::Configured, &names).expect("upgrades");
+    let alone = |slot: &str| trials["uniques"].as_array().unwrap().iter().find(|u| u["slot"] == slot).unwrap()["stats"].clone();
+    assert_eq!(results[1]["stats"], alone("Body Armour"), "one item: as the advisor tries it");
+    assert_eq!(results[2]["stats"], alone("Ring 1"));
+    let dex = |i: usize| results[i]["stats"]["Dex"].as_f64().unwrap();
+    assert!(dex(3) > dex(2) && dex(2) > dex(1), "both rings count: {} > {} > {}", dex(3), dex(2), dex(1));
+    assert!(life(3) > life(2) + 400.0, "and the armour");
+    assert!(results[4].get("stats").is_none(), "a shield doesn't go with a bow");
+    assert!(results[5].get("stats").is_none(), "an unknown item can't be tried");
+    assert_eq!(engine.load_build(&xml).expect("build loads again").stats, before.stats);
+}
+
+#[test]
+fn a_two_handed_weapon_in_a_set_takes_the_off_hand_off() {
+    let Some(dir) = pob_dir() else { return };
+    let engine = Engine::start(&dir).expect("engine starts");
+    let xml = with_shield();
+    let shielded = engine.load_build(&xml).expect("build loads");
+    assert!(shielded.stats["Armour"] > 0.0, "the shield counts");
+    let sets = serde_json::json!([[{ "name": "Death's Harp", "base": "Death Bow", "slotName": "Weapon 1" }]]);
+    let results = engine.item_sets(&xml, Mode::Configured, &sets).expect("sets");
+    assert_eq!(results[0]["removed"], serde_json::json!(["Weapon 2"]));
+    assert_eq!(results[0]["stats"]["Armour"], 0.0);
+    assert_eq!(engine.load_build(&xml).expect("build loads again").stats, shielded.stats);
 }
 
 #[test]
@@ -630,6 +682,10 @@ fn tries_poe2_items_and_uniques() {
     let result = engine.upgrades(STORMWEAVER, Mode::Configured, &names).expect("upgrades");
     assert_eq!(result["missing"], serde_json::json!(["Not A Real Unique"]));
     assert_eq!(result["uniques"][0]["slot"], "Body Armour");
+    let kaom = &result["uniques"][0];
+    let sets = serde_json::json!([[{ "name": kaom["name"], "base": kaom["base"], "slotName": "Body Armour" }]]);
+    let together = engine.item_sets(STORMWEAVER, Mode::Configured, &sets).expect("sets");
+    assert_eq!(together[0]["stats"], kaom["stats"], "one item: as the advisor tries it");
 
     let weights = [StatWeight { stat: "CombinedDPS".into(), weight_mult: 1.0 }];
     let search = engine.rare_search(STORMWEAVER, Mode::Conservative, "Ring 1", &weights).expect("search");

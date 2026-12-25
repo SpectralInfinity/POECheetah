@@ -386,11 +386,13 @@ ul.passives {
   padding-left: 0;
 }
 
-.passive .gain {
+.passive .gain,
+.set-total .gain {
   color: var(--good);
 }
 
-.passive .drawback {
+.passive .drawback,
+.set-total.drawback {
   color: var(--error);
 }
 

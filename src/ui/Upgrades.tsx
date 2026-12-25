@@ -3,6 +3,7 @@ import { goalLabel, searchWeights, type Goal, type Mode } from "../core/goals";
 import { GAMES, type Game } from "../core/game";
 import { formatPrice, tradeUrl, uniqueQuery } from "../core/market";
 import { flaskAdvice, planUpgrades, type UpgradeAdvice, type UpgradeResult } from "../core/upgrades";
+import { BudgetSetFinder, type TrySetsFn } from "./BudgetSet";
 import { MODE_TEXT, message, signed } from "./format";
 import { loadUniqueMarket, openLink, type UniqueMarket } from "./market";
 
@@ -26,6 +27,7 @@ export function ItemUpgrades(props: {
   league: string;
   disabled: boolean;
   onRun: (mode: Mode, uniques: string[]) => Promise<UpgradeResult>;
+  onTrySets: TrySetsFn;
   onRareSearch: RareSearchFn;
 }) {
   const { game, goal, mode, league } = props;
@@ -110,6 +112,16 @@ export function ItemUpgrades(props: {
               ))}
             </ol>
           )}
+          <BudgetSetFinder
+            game={game}
+            result={current.result}
+            market={current.market}
+            league={current.league}
+            goal={goal}
+            mode={mode}
+            disabled={props.disabled || busy !== ""}
+            onTrySets={props.onTrySets}
+          />
           <details>
             <summary className="small">Biggest gain per slot, any price</summary>
             {plan.bySlot.map((s) => (

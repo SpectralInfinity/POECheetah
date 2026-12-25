@@ -895,6 +895,32 @@ core idea in one place.
   search, not name an item), other skills' supports (PoB measures too little of
   them). Each action is measured alone, so gains don't add up exactly.
 
+### 3.21 Budget upgrade sets (added 2026-12-25, owner's request; built 2026-12-25 as v0.24.0)
+
+"Best set for a budget" in the Item upgrades panel (`src/core/budgetSet.ts`,
+`src/ui/BudgetSet.tsx`), for PoE1 and PoE2: the player enters what they can spend
+(chaos or exalted, or divines) and gets the uniques that together gain the goal the
+most, in the order to put them on. The idea is ExileMCP's joint cart; here every set
+is calculated whole by Path of Building (engine `itemSets`), never added up.
+
+- **Candidates** come from the advisor's trials (§3.2): the best by gain, by gain for
+  the price and per slot, plus items that raise resistances or attributes others cost.
+- **Search:** the best sets are grown one item at a time (up to 8), keeping some that
+  still have a drawback another item may put right; then each item is dropped in turn
+  and the set grown again. Not every set is tried. Against trying them all on 150 made-up
+  cases: the best set in 144, at worst 93% of it. Doubling the effort changed nothing on
+  two test builds. 1,000 to 4,500 sets, about 10 to 30 s.
+- **An item has to earn 1%**, as a single one does. The finished set follows the single
+  items' rules: no drawbacks for Balanced and Bossing, no loss over 30%, and always the
+  attributes to wear everything.
+- **Order:** never an item that can't be worn yet when there's a way round it, then as
+  few steps as possible that leave the build worse, then the most gain while saving up.
+- **Links (PoE1):** a slot holding a 5- or 6-link counts only listings linked like it.
+- **Flasks:** a build with a life or mana flask keeps one; Path of Building gives them no
+  worth, so a set would swap out every one.
+- An off hand the new weapon doesn't allow comes off, and the panel says so.
+- Left out: rares (no price to add up), flask mods, gems, and selling what's replaced.
+
 ### 3.10 Patch impact (added 2026-10-10; built 2026-11-18 as v0.18.0)
 
 When the bundled PoB is updated for a patch, recalculate saved builds and

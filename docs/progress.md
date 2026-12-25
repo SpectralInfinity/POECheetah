@@ -492,6 +492,13 @@
   about chaos resistance. Check once in the installed app: PoE2 prices load, a
   trade link opens the right search, and the run tracker sees PoE2 areas.
 
+- **Budget upgrade sets (§3.21, built 2026-12-25 as v0.24.0):** not a session row;
+  owner's request. Checked on the test builds with made-up prices (the cloud can't reach
+  poe.ninja), so the gains below say the search works, not what to buy: Reliquarian at
+  1,000c +134% for Balanced against +28% for the best single item; the PoE2 Null Trap
+  build at 100 ex +56% for Damage against +20%. Check once in the installed app: real prices, and that the search
+  takes under a minute.
+
 ## Usage log (claude.ai → Settings → Usage)
 
 | Date | Session | Window before → after | Weekly before → after | Notes |
@@ -508,3 +515,4 @@
 | 2026-11-18 | 11. PoB 3.30 (v2.68.1), build tiers, main skill, Righteous Fire and mana checks | ? → 69% | ? → 29% | Same conversation, after a weekly reset; includes the 3.30 patch-note and build research, the GitHub storage investigation, and the release |
 | 2026-11-18 – 11-28 | 10 (parts 2, 3), patch impact; roadmap rows 12–13 | ? → 69% | (weekly reset) → 13% | Same conversation; Fates (v0.16.0), mercenaries (v0.17.0), patch impact (v0.18.0, released 2026-11-28); includes comparing three Fireball of Radiation builds with the engine (gem, passive and gear tests) that led to rows 12 and 13 |
 | 2026-12-25 | PoE2 support (v0.22.0) | not recorded | not recorded | Owner's request, alongside the bug fixes (v0.21.1) and the map search text |
+| 2026-12-25 | Budget upgrade sets (v0.24.0) | not recorded | not recorded | Owner's request |

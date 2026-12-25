@@ -132,6 +132,12 @@ export class UniquePrices {
     const any = cheapest(lines);
     return any ? priceOf(any, `${any.links}-linked`) : null;
   }
+
+  /** The cheapest listing with at least `links` linked sockets, for a slot whose skill needs them. */
+  linkedPrice(name: string, base: string, links: number): Price | null {
+    const line = cheapest((this.byName.get(name) ?? []).filter((l) => (!l.baseType || l.baseType === base) && (l.links ?? 0) >= links));
+    return line ? priceOf(line, `${line.links}-linked`) : null;
+  }
 }
 
 /**

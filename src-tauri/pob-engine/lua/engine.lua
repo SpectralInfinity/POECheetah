@@ -646,7 +646,9 @@ end
 -- Item upgrade advisor (design doc §3.2): unique items tried in every slot
 -- they fit, flask mods ranked, and PoB's weighted rare search per slot.
 
-local ITEM_KEYS = { "Str", "Dex", "Int", "ReqStr", "ReqDex", "ReqInt" }
+local ITEM_KEYS = { "Str", "Dex", "Int", "ReqStr", "ReqDex", "ReqInt",
+	-- Uncapped: an item that overcaps a resistance leaves room for one that lowers it (budget sets).
+	"FireResistTotal", "ColdResistTotal", "LightningResistTotal", "ChaosResistTotal" }
 for _, key in ipairs(PASSIVE_KEYS) do ITEM_KEYS[#ITEM_KEYS + 1] = key end
 
 --- Equipment slots of the active weapon set that hold or can hold an item.
@@ -813,6 +815,81 @@ function api.upgrades(xmlText, mode, uniqueNames)
 			missing = missing,
 			flasks = rankFlasks(calcFunc, slots),
 		}
+	end)
+end
+
+--- Budget upgrade sets (design doc §3.21): the build in `mode` with each set
+--- of uniques worn together: `sets` is a list of { { name, base, slotName }, ... }.
+--- A set that can't be worn as listed (e.g. a shield next to a two-handed
+--- weapon it brings) has no `stats`. `removed` lists the slots a set empties.
+function api.itemSets(xmlText, mode, sets)
+	if xmlText ~= loadedXml then load(xmlText) end
+	local uniques = loadUniques()
+	local function find(piece)
+		for _, item in ipairs(uniques[piece.name] or {}) do
+			if item.baseName == piece.base then return item end
+		end
+	end
+	return inMode(mode, function()
+		local itemsTab = build.itemsTab
+		itemsTab:UpdateSockets()
+		local calcFunc = build.calcsTab:GetMiscCalculator()
+		local worn = {} -- slot -> the item id it really holds
+		local added = {}
+
+		-- PoB's calculator reads the slot; its slot rules read the item set.
+		local function hold(slot, id)
+			if worn[slot] == nil then worn[slot] = slot.selItemId end
+			slot.selItemId = id
+			if not slot.nodeId then itemsTab.activeItemSet[slot.slotName].selItemId = id end
+		end
+		local function restore()
+			for slot, id in pairs(worn) do hold(slot, id) end
+			for id in pairs(added) do itemsTab.items[id] = nil end
+			worn, added = {}, {}
+		end
+
+		local function trySet(set)
+			local removed = array({})
+			local pieces = {}
+			for i, piece in ipairs(set) do
+				local slot, item = itemsTab.slots[piece.slotName], find(piece)
+				if not slot or not item then return { removed = removed } end
+				pieces[i] = { slot = slot, item = item }
+				-- Ids PoB never gives out.
+				itemsTab.items[-i] = item
+				added[-i] = true
+				hold(slot, -i)
+			end
+			-- The off hand comes off when the new main hand doesn't allow it.
+			local filled = {}
+			for _, p in ipairs(pieces) do filled[p.slot] = true end
+			for _, suffix in ipairs({ "", " Swap" }) do
+				local main, off = itemsTab.slots["Weapon 1" .. suffix], itemsTab.slots["Weapon 2" .. suffix]
+				local offItem = off and itemsTab.items[off.selItemId]
+				if main and filled[main] and offItem and not filled[off]
+					and not itemsTab:IsItemValidForSlot(offItem, off.slotName) then
+					hold(off, 0)
+					removed[#removed + 1] = off.label or off.slotName
+				end
+			end
+			local active = activeSlots()
+			for _, p in ipairs(pieces) do
+				if not active[p.slot.slotName] or not itemsTab:IsItemValidForSlot(p.item, p.slot.slotName) then
+					return { removed = removed }
+				end
+			end
+			return { stats = pick(calcFunc({}), ITEM_KEYS), removed = removed }
+		end
+
+		local results = array({})
+		for i, set in ipairs(sets) do
+			local ok, result = pcall(trySet, set)
+			restore()
+			if not ok then error(result, 0) end
+			results[i] = result
+		end
+		return results
 	end)
 end
 

@@ -1,7 +1,8 @@
 //! Prints PoB's headline stats for a build XML file (a decoded PoB code):
 //! `cargo run --release --example stats -- build.xml [--all | --item item.txt | --analyse | --passives
-//!   | --upgrades [names.txt] | --rare SLOT | --compare target.xml | --calc | --audit | --skills | --mercenary | --readiness [map.txt] | --map-mods | --trials trials.json | --mods lines.txt] [--mode configured|conservative|boss] [--json out.json]`
-//! `--upgrades` without a file tries every unique PoB knows.
+//!   | --upgrades [names.txt] | --item-sets | --rare SLOT | --compare target.xml | --calc | --audit | --skills | --mercenary | --readiness [map.txt] | --map-mods | --trials trials.json | --mods lines.txt] [--mode configured|conservative|boss] [--json out.json]`
+//! `--upgrades` without a file tries every unique PoB knows. `--item-sets` answers lists of item
+//! sets (JSON, one list per line on stdin) with their results, a line each.
 
 use std::path::PathBuf;
 
@@ -49,6 +50,13 @@ fn main() {
         let search = engine.rare_search(&xml, mode, &args[i + 1], &weights).expect("rare search");
         println!("{}: {}", search.slot, search.query);
         println!("rare search {:.1}s", t.elapsed().as_secs_f32());
+        return;
+    }
+    if args.iter().any(|a| a == "--item-sets") {
+        for line in std::io::stdin().lines() {
+            let sets = serde_json::from_str(&line.expect("read sets")).expect("sets are JSON");
+            println!("{}", engine.item_sets(&xml, mode, &sets).expect("item sets"));
+        }
         return;
     }
     if let Some(i) = args.iter().position(|a| a == "--upgrades") {
