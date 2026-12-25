@@ -16,6 +16,7 @@ import { isTauri, openDb } from "../data/db";
 import { BuildView, type UpdateResult } from "./BuildView";
 import { forgetBuildSettings } from "./buildSettings";
 import { Earnings } from "./Earnings";
+import { EarningsPoe2 } from "./EarningsPoe2";
 import { describeBuild, message } from "./format";
 import { savedLeague } from "./market";
 import { analyse, bundledPobVersion, calculate, passives, rareSearch, upgrades, warmPob } from "./pob";
@@ -59,7 +60,8 @@ export function App() {
   // The screen stays the same from build to build. The Play screen lives here, outside any build,
   // so following the game log and automatic snapshots go on while builds are switched or added.
   const [screen, setScreen] = useState<ScreenId>("overview");
-  const [poe1League, setPoe1League] = useState(() => savedLeague() ?? "");
+  const [leagues, setLeagues] = useState<Record<Game, string>>(() => ({ poe1: savedLeague("poe1") ?? "", poe2: savedLeague("poe2") ?? "" }));
+  const setLeague = useCallback((game: Game, league: string) => setLeagues((all) => ({ ...all, [game]: league })), []);
   const showScreen = (s: ScreenId) => {
     setScreen(s);
     document.documentElement.scrollTop = 0;
@@ -245,7 +247,7 @@ export function App() {
             onDelete={() => run("", async () => (await store!.remove(active.id), forgetBuildSettings(active.id), await refresh(null)))}
             screen={screen}
             onScreen={showScreen}
-            onPoe1League={setPoe1League}
+            onLeagueInUse={setLeague}
           />
         )}
         {builds.length > 0 && (
@@ -253,7 +255,12 @@ export function App() {
             <RunTracker />
             {builds.some((b) => gameOfSummary(b.latest.summary) === "poe1") && (
               <div className="screen" hidden={activeGame !== "poe1"}>
-                <Earnings league={poe1League} />
+                <Earnings league={leagues.poe1} />
+              </div>
+            )}
+            {builds.some((b) => gameOfSummary(b.latest.summary) === "poe2") && (
+              <div className="screen" hidden={activeGame !== "poe2"}>
+                <EarningsPoe2 key={leagues.poe2} league={leagues.poe2} active={!adding && screen === "play" && activeGame === "poe2"} />
               </div>
             )}
           </Screen>

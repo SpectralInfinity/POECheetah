@@ -1,4 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
+import type { Game } from "../core/game";
 import { formatPrice, ninjaItemsUrl, parseNinjaLines, type NinjaItemLine } from "../core/market";
 import {
   EXCHANGE_TYPES,
@@ -115,5 +116,6 @@ export async function takeSnapshot(
   return { snapshot: { at: Date.now(), league, total, tabs: values.map((v) => ({ index: v.index, name: v.name, chaos: v.chaos })) }, values };
 }
 
-export const money = (chaos: number, divine: number | null) =>
-  `${chaos < 0 ? "−" : ""}${formatPrice(Math.abs(chaos), divine)}`;
+/** An amount that can be negative, in the game's price currency. */
+export const money = (amount: number, divine: number | null, game: Game = "poe1") =>
+  `${amount < 0 ? "−" : ""}${formatPrice(Math.abs(amount), divine, game)}`;

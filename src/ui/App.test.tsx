@@ -223,7 +223,10 @@ describe("a PoE2 build", () => {
     expect(screen.queryByRole("heading", { name: /Wickerman|Mercenar|Atlas|Fates|cleanup|audit/i, hidden: true })).toBeNull();
     open("Play");
     expect(panel("Run tracker")).not.toBeNull();
-    expect(panel("Earnings")).toBeNull();
+    // PoE2's own earnings, which never ask for the pathofexile.com cookie.
+    expect(panel("Earnings")).not.toBeNull();
+    expect(screen.queryByLabelText(/Count what I copy/)).not.toBeNull();
+    expect(screen.queryByText(/POESESSID/)).toBeNull();
   });
 
   it("keeps the PoE1 panels on a PoE1 build", async () => {

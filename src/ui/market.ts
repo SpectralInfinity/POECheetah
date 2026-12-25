@@ -14,12 +14,14 @@ import {
   pickLeagues,
   NINJA_LEAGUES_URL,
   NINJA_POE2_LEAGUES_URL,
+  POE2_EXCHANGE_TYPES,
   POE2_UNIQUE_TYPES,
   UNIQUE_TYPES,
   UniquePrices,
   type NinjaCurrencyLine,
   type NinjaItemLine,
 } from "../core/market";
+import { mergePrices } from "../core/stash";
 import type { Game } from "../core/game";
 import { isTauri } from "../data/db";
 import { dictionaryUrl, ladderFor, ladderSearchUrl, parseDictionary, parseLadderSearch, type LadderSearch } from "../core/ladder";
@@ -107,6 +109,33 @@ export async function loadGemPrices(league: string): Promise<{ gems: NinjaItemLi
 export async function loadLineagePrices(league: string): Promise<{ lineage: Map<string, number>; divine: number | null }> {
   const { id, rates } = await poe2Economy(league);
   return { lineage: parsePoe2Exchange(await getJson(ninjaPoe2ExchangeUrl(id, "LineageSupportGems")), rates), divine: rates.divine };
+}
+
+export interface Poe2Prices {
+  /** Exalted orbs by item name. */
+  byName: Map<string, number>;
+  divine: number | null;
+  /** The poe.ninja pages that failed: what they price counts as unpriced. */
+  skipped: string[];
+}
+
+/** Everything PoE2's currency exchange trades in `league`: currency, runes, essences, uncut gems and the like. */
+export async function loadPoe2Prices(league: string): Promise<Poe2Prices> {
+  const { id, rates } = await poe2Economy(league);
+  const pages = [];
+  for (const type of POE2_EXCHANGE_TYPES) {
+    try {
+      pages.push({ type, prices: parsePoe2Exchange(await getJson(ninjaPoe2ExchangeUrl(id, type)), rates) });
+    } catch (e) {
+      pages.push({ type, prices: e instanceof Error ? e : new Error(String(e)) });
+    }
+  }
+  const { prices, skipped } = mergePrices(pages);
+  if (prices.size === 0) throw new Error(`poe.ninja has no prices for ${league} yet.`);
+  // The currencies prices are given in may have no price line of their own.
+  prices.set("Exalted Orb", 1);
+  if (rates.divine) prices.set("Divine Orb", rates.divine);
+  return { byName: prices, divine: rates.divine, skipped };
 }
 
 /** Opens a web page (a trade search) in the player's browser. */

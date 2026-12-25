@@ -89,6 +89,11 @@
   build. Check once in the installed app: the log is still followed after
   switching builds.
 
+- **PoE2 earnings (§3.5, built 2026-12-25, part of v0.23.0):** not a session
+  row; owner's request. PoE2's stash can't be read, so the player copies
+  currency stacks in game. Checked with made-up data and the browser preview.
+  Check in the installed app: copied PoE2 currency is counted and gets a price.
+
 - **Review bug fixes (2026-12-25, v0.21.1):** ten bugs from a code and UX review,
   each with a test. Numbers: the uber row in "Honest DPS" now clears the
   assumptions like the Bossing goal (Reliquarian 1.67M → 881k, Goratha 32.0k →
