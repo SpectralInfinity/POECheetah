@@ -16,7 +16,7 @@ usage log: `docs/progress.md`.
 - React + TypeScript + Vite for the UI; npm as package manager
 - Path of Building Community, run headless, does all build calculations
   (design doc §5.1). Don't reimplement PoB's math.
-- Tests: Vitest for TypeScript, `cargo test --workspace` (in `src-tauri/`) for Rust
+- Tests: Vitest for TypeScript (`*.test.tsx` for components, in jsdom), `cargo test --workspace` (in `src-tauri/`) for Rust
 
 ## Layout
 

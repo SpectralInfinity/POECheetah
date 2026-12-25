@@ -193,6 +193,7 @@ fn modes_clear_assumptions_and_leave_the_build_unchanged() {
     let analysis = engine.analyse(&xml, Mode::Boss).expect("analysed");
     assert_eq!(analysis["cleared"], serde_json::json!(["Is the enemy Shocked?", "Effect of Shock: 50"]));
     assert_eq!(analysis["mode"], "boss");
+    assert_eq!(analysis["uber"]["CombinedDPS"], boss, "the uber row clears the assumptions too");
     assert_eq!(engine.load_build(&xml).expect("build loads again").stats, before.stats);
 }
 

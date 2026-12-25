@@ -81,6 +81,21 @@
 
 ## Session notes
 
+- **Review bug fixes (2026-12-25, v0.21.1):** ten bugs from a code and UX review,
+  each with a test. Numbers: the uber row in "Honest DPS" now clears the
+  assumptions like the Bossing goal (Reliquarian 1.67M → 881k, Goratha 32.0k →
+  27.9k); Recalculate no longer stores another tier's stats as the build's
+  (stats already overwritten are right again after one more Recalculate);
+  earnings leave out hours away and count maps only against their own play
+  session; GGG's rate limit is counted down as its windows pass; a build whose
+  main skill deals no damage gets advice by effective HP under every goal, and
+  readiness says it can't judge the damage. State: a deleted build's tier and
+  Wickerman parts don't pass to the next build; the item check keeps its text
+  and checks again on a tier change, and clears the old answer on an error;
+  the pop-out uses the main window's league; a tier PoB can't calculate shows
+  the error with "Try again"; "Save new version" keeps a code it couldn't save.
+  React components now have tests (`src/ui/*.test.tsx`, jsdom).
+
 - **0:** Stack and CI copied from Dancing Cabbage (same versions). The
   installer is the CI run's `poecheetah-windows-<sha>` artifact (unsigned:
   SmartScreen warns). The Rust shell is only checked in CI: this Linux

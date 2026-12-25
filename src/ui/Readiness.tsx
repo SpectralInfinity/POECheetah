@@ -3,8 +3,8 @@ import { mapCheck, readiness, THRESHOLDS_330, type ContentVerdict, type MapCheck
 import { message } from "./format";
 import { readinessCheck } from "./pob";
 
-const CLASS: Record<Verdict, string> = { ready: "fixed", slow: "info", risky: "warning", "not ready": "critical" };
-const LABEL: Record<Verdict, string> = { ready: "Ready", slow: "Slow", risky: "Risky", "not ready": "Not ready" };
+const CLASS: Record<Verdict, string> = { ready: "fixed", slow: "info", unknown: "info", risky: "warning", "not ready": "critical" };
+const LABEL: Record<Verdict, string> = { ready: "Ready", slow: "Slow", unknown: "Can't judge damage", risky: "Risky", "not ready": "Not ready" };
 const MAP_CLASS: Record<MapCheck["decision"], string> = { run: "fixed", careful: "warning", skip: "critical" };
 
 /** Endgame readiness (design doc §3.15): a verdict per content, and run-or-skip for a copied map. */

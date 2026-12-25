@@ -19,7 +19,7 @@ import { sqlBuildStore, type BuildStore } from "../data/builds";
 import { isTauri, openDb } from "../data/db";
 import { openItemCheckWindow, readClipboard } from "./clipboard";
 import { message } from "./format";
-import { loadUniqueMarket, openLink, savedLeague } from "./market";
+import { leagueInUse, loadUniqueMarket, openLink } from "./market";
 import { FindingItem, StatChangeList } from "./parts";
 import { tryItem } from "./pob";
 import { readBodyPart, type CandidateVerdict } from "../core/wickerman";
@@ -35,6 +35,8 @@ export interface CheckContext {
   buildId: number;
   buildName: string;
   code: string;
+  /** The tier and main skill chosen for the build, as text: another one means checking again. */
+  variant?: string;
   level: number;
   goal: Goal;
   mode: Mode;
@@ -98,7 +100,11 @@ function useItemCheck() {
       setBodyPart(null);
       setChecked({ text, header, trial, mode: ctx.mode, level: ctx.level, buildName: ctx.buildName, league: ctx.league, price });
     } catch (e) {
-      if (run === latest.current) setError(message(e));
+      if (run !== latest.current) return;
+      // The last item's answer must not stand under this one's error.
+      setChecked(null);
+      setBodyPart(null);
+      setError(message(e));
     } finally {
       if (run === latest.current) setBusy(false);
     }
@@ -245,10 +251,10 @@ export function ItemCheckPanel(props: { ctx: CheckContext; disabled: boolean }) 
     run(copied);
   });
 
-  // Another calculation mode (goal or assumptions switch) or a new build version: check the item again.
+  // Another calculation mode (goal or assumptions switch), tier, main skill or build version: check the item again.
   useEffect(() => {
     if (lastText.current) void check(lastText.current, ctxRef.current);
-  }, [ctx.mode, ctx.code, check]);
+  }, [ctx.mode, ctx.goal, ctx.code, ctx.variant, check]);
 
   async function popOut() {
     setPopError("");
@@ -305,6 +311,8 @@ export function ItemCheckWindow() {
   const [noBuild, setNoBuild] = useState(false);
   const [startError, setStartError] = useState("");
   const { checked, bodyPart, busy, error, check } = useItemCheck();
+  const lastText = useRef<string | null>(null);
+  const lastBuild = useRef<number | null>(null);
 
   useEffect(() => {
     document.title = "POE Cheetah · Item check";
@@ -320,10 +328,12 @@ export function ItemCheckWindow() {
   // The build and settings are read for every item, so switching them in the main window applies at once.
   const checkActive = useCallback(
     async (text: string) => {
+      lastText.current = text;
       if (!store) return;
       const id = await store.activeId();
       const build = (await store.list()).find((b) => b.id === id);
       setNoBuild(!build);
+      lastBuild.current = build?.id ?? null;
       if (!build) return;
       const g = savedGoal();
       setGoal(g);
@@ -334,7 +344,7 @@ export function ItemCheckWindow() {
         level: build.latest.summary.level,
         goal: g,
         mode: modeFor(g, savedCountAssumptions()),
-        league: savedLeague() ?? "",
+        league: leagueInUse() ?? "",
       });
     },
     [store, check],
@@ -342,14 +352,16 @@ export function ItemCheckWindow() {
 
   useClipboardItems(watching && store !== null, (text) => void checkActive(text));
 
-  const lastText = checked?.text;
   useEffect(
     () =>
-      onSettingsChanged(() => {
-        if (lastText) void checkActive(lastText);
-        else setGoal(savedGoal());
-      }),
-    [lastText, checkActive],
+      onSettingsChanged(
+        () => {
+          if (lastText.current) void checkActive(lastText.current);
+          else setGoal(savedGoal());
+        },
+        () => lastBuild.current,
+      ),
+    [checkActive],
   );
 
   return (

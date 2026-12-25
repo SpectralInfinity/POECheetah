@@ -33,10 +33,12 @@ export const forgetSession = () => (isTauri() ? invoke<void>("poe_session_clear"
 let previewConnected = false;
 
 /** GGG's rate-limit headers from the last account request. */
-let rate: { rules?: string | null; state?: string | null } = {};
+let rate: { rules?: string | null; state?: string | null; answeredAt: number } = { answeredAt: 0 };
+/** When recent account requests were answered; GGG's longest limit allows 180 in 2 hours. */
+let answered: number[] = [];
 
 /** Requests GGG's limits allow now (with a margin). */
-export const accountRequestsLeft = () => requestsLeft(rate.rules, rate.state);
+export const accountRequestsLeft = () => requestsLeft(rate.rules, rate.state, undefined, { answeredAt: rate.answeredAt, requests: answered, now: Date.now() });
 
 async function accountGet(endpoint: string, query: [string, string][] = []): Promise<unknown> {
   if (!isTauri()) {
@@ -44,7 +46,9 @@ async function accountGet(endpoint: string, query: [string, string][] = []): Pro
     return query.some(([k, v]) => k === "tabs" && v === "1") ? previewTabs : previewItems;
   }
   const r = await invoke<{ body: string; rateLimit: string | null; rateLimitState: string | null }>("poe_account_get", { endpoint, query });
-  rate = { rules: r.rateLimit, state: r.rateLimitState };
+  const answeredAt = Date.now();
+  rate = { rules: r.rateLimit, state: r.rateLimitState, answeredAt };
+  answered = [...answered, answeredAt].slice(-500);
   return JSON.parse(r.body);
 }
 

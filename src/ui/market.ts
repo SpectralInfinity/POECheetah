@@ -94,6 +94,29 @@ export function saveLeague(league: string): void {
   }
 }
 
+/** The league the main window is using: the player's choice, or the current one when they never chose. */
+export const LEAGUE_IN_USE_KEY = "poecheetah.leagueInUse";
+
+/**
+ * For the item check pop-out, a window of its own. Kept apart from the
+ * player's choice, so the automatic league still follows a new league.
+ */
+export function leagueInUse(): string | null {
+  try {
+    return localStorage.getItem(LEAGUE_IN_USE_KEY) ?? savedLeague();
+  } catch {
+    return null;
+  }
+}
+
+export function saveLeagueInUse(league: string): void {
+  try {
+    localStorage.setItem(LEAGUE_IN_USE_KEY, league);
+  } catch {
+    // The pop-out then shows no prices.
+  }
+}
+
 const bytesCache = new Map<string, { at: number; data: Promise<Uint8Array> }>();
 
 /** Public binary market data (poe.ninja's ladder search and name lists), fetched by the Rust shell and cached. */

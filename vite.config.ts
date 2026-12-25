@@ -29,7 +29,7 @@ export default defineConfig({
   build: { target: "es2022", outDir: "dist" },
   test: {
     environment: "node",
-    include: ["src/**/*.test.ts"],
+    include: ["src/**/*.test.{ts,tsx}"],
     setupFiles: ["src/test-setup.ts"],
   },
 });

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { decodeBuildCode } from "../core/buildCode";
 import { applyChoice } from "../core/compare";
+import { wickermanKey } from "./buildSettings";
 import { savedChoice } from "./choice";
 import { goalLabel, type Goal, type Mode } from "../core/goals";
 import {
@@ -16,12 +17,10 @@ import {
 import { message } from "./format";
 import { modSets } from "./pob";
 
-// The Wickerman's attached parts, per saved build (design doc §3.13).
-const KEY = (buildId: number) => `poecheetah.wickerman.${buildId}`;
-
+/** The Wickerman's attached parts, per saved build (design doc §3.13). */
 export function savedWickerman(buildId: number): WickermanParts {
   try {
-    return JSON.parse(localStorage.getItem(KEY(buildId)) ?? "{}");
+    return JSON.parse(localStorage.getItem(wickermanKey(buildId)) ?? "{}");
   } catch {
     return {};
   }
@@ -29,7 +28,7 @@ export function savedWickerman(buildId: number): WickermanParts {
 
 function saveWickerman(buildId: number, w: WickermanParts) {
   try {
-    localStorage.setItem(KEY(buildId), JSON.stringify(w));
+    localStorage.setItem(wickermanKey(buildId), JSON.stringify(w));
   } catch {
     // Not remembering it is fine.
   }

@@ -20,8 +20,9 @@ import {
 } from "../data/builds";
 import { isTauri, openDb } from "../data/db";
 import { MODE_TEXT, message, signed } from "./format";
-import { loadGemPrices, loadLeagues, openLink, savedLeague, saveLeague } from "./market";
+import { loadGemPrices, loadLeagues, openLink, savedLeague, saveLeague, saveLeagueInUse } from "./market";
 import { analyse, audit, bundledPobVersion, calculate, passives, rareSearch, skills, upgrades, type PobResult, type SkillDps } from "./pob";
+import { forgetBuildSettings } from "./buildSettings";
 import { saveChoice, savedChoice } from "./choice";
 import { BuildAudit } from "./Audit";
 import { CompareBuilds } from "./Compare";
@@ -126,22 +127,32 @@ export function App() {
     run("Calculating with Path of Building…", async () => {
       const { version, warning } = await prepare(code);
       const id = await store!.add(name.trim() || defaultName(version), version);
+      forgetBuildSettings(id);
       setAdding(false);
       await refresh(id);
       return warning;
     });
 
-  const addVersion = (code: string) =>
-    run("Calculating with Path of Building…", async () => {
+  /** Says how it went, so the form can keep a code that wasn't saved and show why next to it. */
+  const addVersion = async (code: string): Promise<UpdateResult> => {
+    setBusy("Calculating with Path of Building…");
+    setError("");
+    try {
       const { version, warning } = await prepare(code);
-      const added = await store!.addVersion(activeId!, version);
+      const saved = await store!.addVersion(activeId!, version);
       await refresh(activeId);
-      return added ? warning : "That's the same code as the latest version.";
-    });
+      return { saved, text: saved ? warning : "That's the same code as the latest version." };
+    } catch (e) {
+      return { saved: false, text: message(e) };
+    } finally {
+      setBusy("");
+    }
+  };
 
+  // Saved stats are the build as saved in its code; a chosen tier or main skill is calculated on its own.
   const recalculate = (v: BuildVersion) =>
     run("Calculating with Path of Building…", async () => {
-      const result = await calculate(applyChoice(await decodeBuildCode(v.code), savedChoice(v.buildId)));
+      const result = await calculate(applyChoice(await decodeBuildCode(v.code)));
       await store!.setStats(v.id, result.mainSkill, result.stats, result.pobVersion);
       await refresh(activeId);
     });
@@ -155,7 +166,7 @@ export function App() {
       const failed: string[] = [];
       for (const b of stale) {
         try {
-          const result = await calculate(applyChoice(await decodeBuildCode(b.latest.code), savedChoice(b.id)));
+          const result = await calculate(applyChoice(await decodeBuildCode(b.latest.code)));
           await store!.setStats(b.latest.id, result.mainSkill, result.stats, result.pobVersion);
         } catch {
           failed.push(b.name);
@@ -235,7 +246,7 @@ export function App() {
             onUpgrades={upgrades}
             onRareSearch={rareSearch}
             onRename={(name) => run("", async () => (await store!.rename(active.id, name), await refresh(active.id)))}
-            onDelete={() => run("", async () => (await store!.remove(active.id), await refresh(null)))}
+            onDelete={() => run("", async () => (await store!.remove(active.id), forgetBuildSettings(active.id), await refresh(null)))}
           />
         )}
       </main>
@@ -279,11 +290,17 @@ function AddBuild(props: {
   );
 }
 
+interface UpdateResult {
+  saved: boolean;
+  /** A problem to show, or empty. */
+  text: string;
+}
+
 function BuildView(props: {
   build: SavedBuild;
   versions: BuildVersion[];
   disabled: boolean;
-  onUpdate: (code: string) => void;
+  onUpdate: (code: string) => Promise<UpdateResult>;
   onRecalculate: (v: BuildVersion) => void;
   onAnalyse: (xml: string, mode: Mode) => Promise<Analysis>;
   onPassives: (xml: string, mode: Mode) => Promise<PassiveResult>;
@@ -296,6 +313,7 @@ function BuildView(props: {
   const latest = versions[0] ?? build.latest;
   const previous = versions.slice(1).find((v) => v.stats);
   const [code, setCode] = useState("");
+  const [updateText, setUpdateText] = useState("");
   const [renaming, setRenaming] = useState(false);
   const [name, setName] = useState(build.name);
   const [goal, setGoal] = useState<Goal>(savedGoal);
@@ -323,10 +341,21 @@ function BuildView(props: {
   }, [xml, latest.code]);
   const custom = Boolean(choice.tier) || Boolean(choice.main?.[tierTitle]);
   const [chosen, setChosen] = useState<PobResult | null>(null);
+  const [chosenError, setChosenError] = useState("");
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     setChosen(null);
-    if (xml && custom) calculate(xml).then(setChosen, () => setChosen(null));
-  }, [xml, custom]);
+    setChosenError("");
+    if (!xml || !custom) return;
+    let current = true;
+    calculate(xml).then(
+      (r) => current && setChosen(r),
+      (e) => current && setChosenError(message(e)),
+    );
+    return () => {
+      current = false;
+    };
+  }, [xml, custom, attempt]);
   const stats = custom ? chosen?.stats ?? null : latest.stats;
   const mainSkill = custom ? chosen?.mainSkill ?? null : latest.mainSkill;
   const variant = `${latest.id}-${tierTitle}-${JSON.stringify(choice.main?.[tierTitle] ?? null)}`;
@@ -340,6 +369,9 @@ function BuildView(props: {
       })
       .catch(() => setLeagues([]));
   }, []);
+  useEffect(() => {
+    if (league) saveLeagueInUse(league);
+  }, [league]);
 
   return (
     <>
@@ -398,7 +430,15 @@ function BuildView(props: {
             <span className="muted">Every panel below calculates this tier.</span>
           </div>
         )}
-        {custom && !chosen && <p className="muted small">Calculating {tierTitle}…</p>}
+        {custom && !chosen && !chosenError && <p className="muted small">Calculating {tierTitle}…</p>}
+        {chosenError && (
+          <p className="error">
+            Path of Building couldn't calculate {tierTitle || "this choice"}: {chosenError}{" "}
+            <button type="button" className="link" onClick={() => setAttempt((n) => n + 1)}>
+              Try again
+            </button>
+          </p>
+        )}
         {stats?.MinionDamage === 1 && (
           <p className="muted small">
             Combined DPS is your minions': {formatStat("number", stats.MinionDPS ?? 0)} each ×{" "}
@@ -542,10 +582,11 @@ function BuildView(props: {
         />
       )}
 
-      {stats && (
+      {/* Stays while a chosen tier calculates, so its item text and clipboard watch aren't lost. */}
+      {(stats || custom) && (
         <ItemCheckPanel
           disabled={props.disabled}
-          ctx={{ buildId: build.id, buildName: build.name, code: latest.code, level: latest.summary.level, goal, mode, league }}
+          ctx={{ buildId: build.id, buildName: build.name, code: latest.code, variant, level: latest.summary.level, goal, mode, league }}
         />
       )}
 
@@ -558,19 +599,22 @@ function BuildView(props: {
       <section className="panel">
         <h3>Update this build</h3>
         <p className="muted small">Paste a newer code for the same character to see what changed.</p>
-        <textarea rows={3} value={code} onChange={(e) => setCode(e.target.value)} spellCheck={false} aria-label="Newer Path of Building code" />
+        <textarea rows={3} value={code} onChange={(e) => (setCode(e.target.value), setUpdateText(""))} spellCheck={false} aria-label="Newer Path of Building code" />
         <div className="actions">
           <button
             type="button"
             disabled={props.disabled || !code.trim()}
-            onClick={() => {
-              props.onUpdate(code);
-              setCode("");
+            onClick={async () => {
+              setUpdateText("");
+              const { saved, text } = await props.onUpdate(code);
+              if (saved) setCode("");
+              setUpdateText(text);
             }}
           >
             Save new version
           </button>
         </div>
+        {updateText && <p className="error">{updateText}</p>}
       </section>
 
       <section className="panel">
@@ -956,7 +1000,7 @@ function DeepAnalysis(props: { mode: Mode; league: string; disabled: boolean; on
                 <td>{formatStat("number", ehp(a.conservative))}</td>
               </tr>
               <tr>
-                <td>Against uber pinnacle bosses</td>
+                <td>Against uber pinnacle bosses, without those assumptions</td>
                 <td>
                   {formatStat("number", dps(a.uber))} <span className="muted">{pct(change(dps(a.configured), dps(a.uber)))}</span>
                 </td>

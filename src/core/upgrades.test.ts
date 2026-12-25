@@ -61,6 +61,21 @@ describe("item upgrade advisor", () => {
     expect(planUpgrades(r, "defence", priceOf).best).toEqual([]);
   });
 
+  it("ranks items and flask mods by effective HP for every goal when the main skill deals no damage", () => {
+    const none = { ...before, CombinedDPS: 0 };
+    const r = result([trial("Cheap", "Ring 1", { CombinedDPS: 0, TotalEHP: 11_000 })], {
+      before: none,
+      flasks: [
+        { slot: "Flask 1", slotName: "Flask 1", flask: "Granite Flask", active: true, plain: none, prefixes: [{ modId: "a", lines: ["Armour"], stats: { ...none, TotalEHP: 10_800 } }], suffixes: [] },
+      ],
+    });
+    for (const goal of ["damage", "balanced", "bossing", "defence"] as const) {
+      const [cheap] = planUpgrades(r, goal, priceOf).best;
+      expect(cheap?.gain).toBeCloseTo(0.1);
+      expect(flaskAdvice(r, goal)[0].prefix?.gain).toBeCloseTo(0.08);
+    }
+  });
+
   it("respects a budget and the character's level", () => {
     const r = result([trial("Pricey", "Ring 1", { CombinedDPS: 1300 }), trial("High", "Ring 1", { CombinedDPS: 1100 }, { level: 95 })]);
     expect(planUpgrades(r, "damage", priceOf, { budget: 100 }).best).toEqual([]);

@@ -246,8 +246,10 @@ currency, fragments, cards, scarabs, essences, fossils, resonators, oils,
 omens, delirium orbs, tattoos, artifacts: the item pages answer 404 for
 those since about 2026-11; uniques by name and base; invitations), stored in
 SQLite (`stash_snapshots`). Shown: net worth of the chosen tabs, income per
-hour since the first comparable snapshot (same league, same tabs), the last
-change, and income per map with the run tracker's maps in between. "After
+hour played over the comparable snapshots (same league, same tabs; a gap of
+over 4 hours is time away and left out), the total change, and income per
+map in the latest play session: the change since the last snapshot before its
+first map, divided by the run tracker's maps. "After
 each map": a snapshot when back in the hideout or town after a map, at
 most every 3 minutes and only within GGG's rate-limit headers. Not yet: the
 farming advice itself (strategy inputs and outputs, the build's clear vs

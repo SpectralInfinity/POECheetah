@@ -115,10 +115,14 @@ export interface PassiveAdvice extends PassiveCandidate {
   count: number;
 }
 
+/** The main skill deals no damage in PoB (e.g. a link or aura skill). */
+export const dealsNoDamage = (s: Stats) => !((s.CombinedDPS ?? 0) > 0);
+
 function advise(before: Stats, c: PassiveCandidate, goal: Goal): PassiveAdvice {
   const dps = change(before.CombinedDPS ?? 0, c.stats.CombinedDPS ?? 0);
   const ehp = change(before.TotalEHP ?? 0, c.stats.TotalEHP ?? 0);
-  const gain = goalGain(goal, dps, ehp);
+  // Without damage to rank by, every goal ranks by effective HP (as in the item check).
+  const gain = dealsNoDamage(before) ? ehp : goalGain(goal, dps, ehp);
   return { ...c, dps, ehp, score: gain / Math.max(1, c.points), drawbacks: drawbacks(before, c.stats), count: 1 };
 }
 
@@ -169,7 +173,7 @@ export function planPassives(r: PassiveResult, goal: Goal, limit = 10): PassiveP
   const main = r.candidates.filter((c) => c.kind !== "ascendancy");
   const asc = r.candidates.filter((c) => c.kind === "ascendancy");
   return {
-    noDamage: !((r.before.CombinedDPS ?? 0) > 0),
+    noDamage: dealsNoDamage(r.before),
     used: r.pointsUsed,
     available: Math.max(0, Math.min(r.level, 100) - 1) + QUEST_POINTS + r.extraPoints,
     ascendancyUsed: r.ascendancyUsed,

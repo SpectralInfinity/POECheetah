@@ -411,7 +411,7 @@ function api.analyse(xmlText, mode)
 
 		local bossOpt = findOption("enemyIsBoss")
 		local bossNow = original.enemyIsBoss or bossOpt.list[bossOpt.defaultIndex].val
-		local uber = withConfig(original, { enemyIsBoss = "Uber" }, numericStats)
+		local uber = withConfig(original, modeChanges(original, "boss"), numericStats)
 
 		local major = rankPantheon(original, "pantheonMajorGod")
 		local minor = rankPantheon(original, "pantheonMinorGod")

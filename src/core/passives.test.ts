@@ -40,6 +40,17 @@ describe("passive advisor", () => {
     expect(planPassives(result([glass, both]), "bossing").passives.map((p) => p.name)).toEqual(["Both"]);
   });
 
+  it("ranks by effective HP for every goal when the main skill deals no damage", () => {
+    const life = node({ name: "Life", stats: { CombinedDPS: 0, TotalEHP: 10_500 } });
+    const r = { ...result([life]), before: { ...before, CombinedDPS: 0 } };
+    for (const goal of ["damage", "balanced", "bossing", "defence"] as const) {
+      const plan = planPassives(r, goal);
+      expect(plan.noDamage).toBe(true);
+      expect(plan.passives.map((p) => p.name)).toEqual(["Life"]);
+      expect(plan.passives[0].score).toBeCloseTo(0.05);
+    }
+  });
+
   it("never recommends a resist drop or a sharp life loss for Balanced, and flags them otherwise", () => {
     const keystone = node({ name: "Glass", kind: "keystone", stats: { CombinedDPS: 1500, Life: 1, TotalEHP: 4000 } });
     const resist = node({ name: "Cold", stats: { CombinedDPS: 1200, ColdResist: 60 } });
