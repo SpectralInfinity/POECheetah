@@ -19,7 +19,8 @@ body {
 
 .layout {
   display: grid;
-  grid-template-columns: 260px 1fr;
+  /* minmax(0, …): wide content must not push the page past the window. */
+  grid-template-columns: 260px minmax(0, 1fr);
   min-height: 100vh;
 }
 
@@ -27,6 +28,11 @@ body {
   background: var(--panel);
   border-right: 1px solid var(--line);
   padding: 20px 14px;
+  box-sizing: border-box;
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  overflow-y: auto;
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -42,6 +48,68 @@ body {
   display: flex;
   flex-direction: column;
   gap: 16px;
+}
+
+/* A build's screens: the bar stays in view, the screens other than the chosen one are hidden. */
+.build-bar {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--bg);
+  border-bottom: 1px solid var(--line);
+  margin: 0 -24px;
+  padding: 10px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.build-bar nav,
+.settings-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 16px;
+}
+
+.build-bar nav {
+  gap: 4px;
+}
+
+button.tab {
+  background: transparent;
+  color: var(--muted);
+  padding: 6px 12px;
+}
+
+button.tab:hover {
+  color: var(--text);
+}
+
+button.tab[aria-current] {
+  background: var(--panel);
+  color: var(--accent);
+  box-shadow: inset 0 -2px var(--accent);
+}
+
+.settings-row select,
+.settings-row input:not([type="checkbox"]) {
+  max-width: 200px;
+  padding: 4px 6px;
+}
+
+.screen {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.screen > p {
+  margin: 0;
+}
+
+.screen[hidden] {
+  display: none;
 }
 
 h1 {
@@ -79,6 +147,11 @@ h3 {
   display: flex;
   flex-direction: column;
   gap: 10px;
+}
+
+/* A wide table scrolls inside its panel on a small window. */
+.panel {
+  overflow-x: auto;
 }
 
 .panel p {
@@ -175,6 +248,7 @@ button.danger {
 .actions,
 .title-row {
   display: flex;
+  flex-wrap: wrap;
   gap: 10px;
   align-items: center;
 }
@@ -324,7 +398,6 @@ ul.passives {
   padding: 4px 12px;
 }
 
-.check,
 .league {
   display: block;
   margin-top: 8px;
@@ -408,6 +481,7 @@ ul.passives {
 }
 
 input.wide {
+  box-sizing: border-box;
   width: min(560px, 100%);
 }
 
@@ -436,4 +510,10 @@ label.option {
   align-items: baseline;
   gap: 8px;
   margin: 4px 0;
+}
+
+@media (max-width: 860px) {
+  .layout {
+    grid-template-columns: 190px minmax(0, 1fr);
+  }
 }

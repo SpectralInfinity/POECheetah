@@ -219,6 +219,25 @@ export const ninjaPoe2ExchangeUrl = (leagueId: string, type: string) =>
   `${NINJA_POE2}/exchange/current/overview?league=${encodeURIComponent(leagueId)}&type=${type}`;
 export const POE2_UNIQUE_TYPES = ["UniqueWeapons", "UniqueArmours", "UniqueAccessories", "UniqueFlasks", "UniqueCharms", "UniqueJewels"] as const;
 
+/** Everything poe.ninja prices on PoE2's currency exchange (its API documentation, 2026-12-24). */
+export const POE2_EXCHANGE_TYPES = [
+  "Currency",
+  "Fragments",
+  "Abyss",
+  "UncutGems",
+  "LineageSupportGems",
+  "Essences",
+  "SoulCores",
+  "Idols",
+  "Runes",
+  "Ritual",
+  "Expedition",
+  "Delirium",
+  "Breach",
+  "Verisium",
+  "Forgemarks",
+] as const;
+
 export interface Poe2League {
   /** What poe.ninja's other pages want. */
   id: string;

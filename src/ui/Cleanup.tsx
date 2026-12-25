@@ -5,6 +5,7 @@ import {
   manaForEverySkill,
   passiveFindings,
   supportFindings,
+  type CleanupResult,
   type CrossFinding,
   type ManaSkill,
   type PassiveFinding,
@@ -13,7 +14,6 @@ import {
   type SupportVerdict,
 } from "../core/cleanup";
 import { message } from "./format";
-import { cleanupCheck } from "./pob";
 
 const PASSIVE_LABEL: Record<PassiveVerdict, string> = { dead: "Does nothing", mana: "Only mana", mapping: "Mapping choice", requirement: "Keep" };
 const PASSIVE_CLASS: Record<PassiveVerdict, string> = { dead: "critical", mana: "warning", mapping: "info", requirement: "fixed" };
@@ -30,7 +30,7 @@ interface Findings {
 const round = (x: number) => Math.round(x).toLocaleString("en-US");
 
 /** Build cleanup (design doc §3.1, §3.9, §3.14 item 8). */
-export function CleanupPanel(props: { disabled: boolean; xml: () => Promise<string> }) {
+export function CleanupPanel(props: { disabled: boolean; onRun: () => Promise<CleanupResult> }) {
   const [found, setFound] = useState<Findings | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -40,9 +40,7 @@ export function CleanupPanel(props: { disabled: boolean; xml: () => Promise<stri
     setBusy(true);
     setError("");
     try {
-      // Under the build's own settings: conservative mode would switch off
-      // charges and buffs the build really has, and call their passives dead.
-      const r = await cleanupCheck(await props.xml(), "configured");
+      const r = await props.onRun();
       setFound({ passives: passiveFindings(r), supports: supportFindings(r), cross: crossFindings(r), mana: manaForEverySkill(r) });
     } catch (e) {
       setError(message(e));

@@ -81,6 +81,26 @@
 
 ## Session notes
 
+- **Screens (§3.19, built 2026-12-25 as v0.23.0):** not a session row; owner's
+  request after the UX review. The build page is now Overview, Improve, Item
+  check, Endgame (PoE1) and Play, and `App.tsx` is split up (`BuildView`,
+  `Overview`, `Passives`, `DeepAnalysis`). The smallest window no longer cuts
+  the page off. Checked in the browser preview with a PoE1 and a PoE2 test
+  build. Check once in the installed app: the log is still followed after
+  switching builds.
+
+- **"What should I do next?" (§3.20, built 2026-12-25, part of v0.23.0):** not a
+  session row; owner's request. Ranked with the engine's real results for Goratha,
+  the poison Reliquarian, the Luminary and the Null Trap build; that showed a build
+  without damage being told to respec its damage passives, now fixed. Item prices
+  were made up there (the cloud can't reach poe.ninja). Check in the installed app:
+  the item prices load, and whether the order feels right.
+
+- **PoE2 earnings (§3.5, built 2026-12-25, part of v0.23.0):** not a session
+  row; owner's request. PoE2's stash can't be read, so the player copies
+  currency stacks in game. Checked with made-up data and the browser preview.
+  Check in the installed app: copied PoE2 currency is counted and gets a price.
+
 - **Review bug fixes (2026-12-25, v0.21.1):** ten bugs from a code and UX review,
   each with a test. Numbers: the uber row in "Honest DPS" now clears the
   assumptions like the Bossing goal (Reliquarian 1.67M → 881k, Goratha 32.0k →
