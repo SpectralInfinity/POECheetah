@@ -256,6 +256,21 @@ farming advice itself (strategy inputs and outputs, the build's clear vs
 single-target), characters' inventories, a net-worth chart, rares and gems
 (no poe.ninja price), the trade-whisper sales log, custom prices.
 
+**PoE2** (added 2026-12-25, owner's request): its stash can't be read. GGG's
+[API](https://www.pathofexile.com/developer/docs/reference) lists account
+stashes as PoE1 only, no PoE2 access was announced up to its 1.0
+([changelog](https://www.pathofexile.com/developer/docs/changelog)), and the
+website's own stash address is reported to refuse or ignore PoE2. So the player
+keeps a list (`src/core/holdings.ts`, `EarningsPoe2.tsx`): with "Count what I
+copy" on, Ctrl+C on a stack sets its count (again: replaces it), or it's typed.
+Priced in exalted orbs with every PoE2 exchange page of poe.ninja (no uniques,
+gear or waystones). "Save snapshot" stores it in the same table under
+`poe2/<league>`, one entry per item. An item's first count is a starting point,
+not income; from then on it compares with its own last count, so adding items to
+the list doesn't inflate the figures. No automatic snapshots: the counts only
+change when the player copies. Considered: public tabs through the trade site
+(slow, and it uses the trade search limits).
+
 - Snapshots of stash value through GGG's official API (needs login, §4),
   priced with poe.ninja, taken between runs.
 - Joined with §3.4: **currency per hour per strategy, measured on your own
@@ -801,11 +816,11 @@ panels show. A build can't be updated with, or compared to, the other game's.
 
 **Works for PoE2:** saved builds, tiers and main skill, stats, health check, next
 passives, item upgrades, honest DPS and support gems, comparison, item check,
-patch impact, run tracker.
+patch impact, run tracker, earnings (from copied currency, §3.5).
 
 **PoE1 only for now** (built on its rules, maps or league; hidden for a PoE2
 build): endgame readiness and map search text, build cleanup, build audit,
-Atlas plans, ladder comparison, earnings, Wickerman, Fates, mercenaries.
+Atlas plans, ladder comparison, Wickerman, Fates, mercenaries.
 
 How PoE2 differs in the engine and the advice:
 
@@ -827,7 +842,8 @@ How PoE2 differs in the engine and the advice:
 Assumed, to check in the installed app: poe.ninja's PoE2 price pages (written
 from its API documentation; the cloud environment can't reach it), the trade
 links (written the way PoB for PoE2 does), and the log's `[SCENE] Set Source
-[Area]` lines (from community tools). A PoE2 character on poe.ninja can't be
+[Area]` lines (from community tools), and that copied PoE2 currency has the same
+"Stack Size" line as PoE1's and the names poe.ninja uses (uncut gems may differ). A PoE2 character on poe.ninja can't be
 loaded by link: its documentation keeps builds out of bounds for other apps.
 
 Checked on the owner's Null Trap export (`docs/test-builds/`): energy shield
@@ -841,17 +857,43 @@ bar that stays in view with what they share: goal, league, tier and assumptions.
 
 | Screen | Panels |
 |---|---|
-| Overview | Stats, what changed, health check, main skill, tiers, update, versions |
+| Overview | Stats, "What should I do next?" (§3.20), what changed, health check, main skill, tiers, update, versions |
 | Improve | Passives, items, honest DPS and gems, cleanup, audit, meta comparison, compare |
 | Item check | Paste or watch the clipboard, pop-out |
 | Endgame | Readiness, map check and search text, Atlas, Fates, Wickerman, mercenary (PoE1 only, so hidden for PoE2) |
-| Play | Run tracker, earnings (PoE1) |
+| Play | Run tracker, earnings (one per game, §3.5) |
 
 - The other screens are hidden, not removed: results, pasted text and the
   clipboard watch survive moving between them.
 - Play belongs to no build, so following the log and automatic snapshots go on
   while builds are switched or added.
 - Still lost when switching builds: that build's results and the clipboard watch.
+
+### 3.20 What should I do next? (added 2026-12-25, owner's request; built 2026-12-25, part of v0.23.0)
+
+One button on Overview runs the checks of four Improve panels and lists the best
+five actions across them (`src/core/nextSteps.ts`, `src/ui/NextSteps.tsx`): §2's
+core idea in one place.
+
+1. **Problems first**, at most two: what makes the numbers wrong (campaign
+   rewards or choices missing from the code), then what stops the build working
+   (Spirit, attributes, mana, elemental resistances). The health check has them all.
+2. **Then gain for its cost:** the goal's gain ÷ (1 + cost), with cost in passive
+   points. Points to spend, and points held by passives that do nothing, are free;
+   a point from levelling costs 1, and so does a divine orb. A respec, a pantheon
+   god, flask mods and an uncut PoE2 support count as free. These rates are a
+   judgement (`NEXT_STEPS`), to tune from use.
+3. One action per slot, and two of a kind unless there's room.
+4. **Then main-skill supports that do nothing** (PoE1), if there's still room.
+
+- PoE1: passives, uniques, flask mods, supports, pantheon, cleanup. PoE2: the
+  same without pantheon and cleanup. A check that fails is named and left out.
+- When the main skill deals no damage in PoB, cleanup is ignored: every damage
+  passive would look dead.
+- Results are shared with the Improve panels, so neither calculates twice.
+- Left out: the audit (it's about PoB's settings), rares (PoB can only write the
+  search, not name an item), other skills' supports (PoB measures too little of
+  them). Each action is measured alone, so gains don't add up exactly.
 
 ### 3.10 Patch impact (added 2026-10-10; built 2026-11-18 as v0.18.0)
 

@@ -18,17 +18,15 @@ import { formatPrice, tradeUrl, uniqueQuery } from "../core/market";
 import { diffStats } from "../core/stats";
 import { sqlBuildStore, type BuildStore } from "../data/builds";
 import { isTauri, openDb } from "../data/db";
-import { openItemCheckWindow, readClipboard } from "./clipboard";
+import { openItemCheckWindow } from "./clipboard";
 import { message } from "./format";
 import { leagueInUse, loadUniqueMarket, openLink } from "./market";
 import { FindingItem, StatChangeList } from "./parts";
 import { tryItem } from "./pob";
+import { useClipboardText } from "./useClipboardText";
 import { readBodyPart, type CandidateVerdict } from "../core/wickerman";
 import { CandidateView, judgeWickerman, savedWickerman } from "./Wickerman";
 import { onSettingsChanged, savedCountAssumptions, savedGoal } from "./settings";
-
-/** How often the clipboard watch looks for a newly copied item. */
-const POLL_MS = 1000;
 
 /** The build and settings an item is checked against. */
 export interface CheckContext {
@@ -122,30 +120,10 @@ function useItemCheck() {
  * ignored, and nothing is kept or sent anywhere.
  */
 function useClipboardItems(enabled: boolean, onItem: (text: string) => void) {
-  const last = useRef<string | null>(null);
-  const handler = useRef(onItem);
-  handler.current = onItem;
-  useEffect(() => {
-    if (!enabled) return;
-    let stopped = false;
-    let reading = false;
-    const tick = async () => {
-      if (reading) return;
-      reading = true;
-      const text = await readClipboard();
-      reading = false;
-      if (stopped || text === null || text === last.current) return;
-      last.current = text;
-      const header = readItemHeader(text);
-      if ((header && isEquipment(header)) || readBodyPart(text)) handler.current(text);
-    };
-    void tick();
-    const id = window.setInterval(tick, POLL_MS);
-    return () => {
-      stopped = true;
-      window.clearInterval(id);
-    };
-  }, [enabled]);
+  useClipboardText(enabled, (text) => {
+    const header = readItemHeader(text);
+    if ((header && isEquipment(header)) || readBodyPart(text)) onItem(text);
+  });
 }
 
 /** The answer for a checked item: verdict, price, and (unless compact) each slot's stat changes. */

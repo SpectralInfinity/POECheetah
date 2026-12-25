@@ -6,8 +6,12 @@ import type { PobResult } from "./pob";
 
 // The browser preview (in-memory builds) with an engine whose DPS depends on the active tree:
 // 1,000,000 on the saved tier, 250,000 on the other one.
-const engine = vi.hoisted(() => ({ calculate: vi.fn(), tryItem: vi.fn() }));
-vi.mock("./pob", async (original) => ({ ...(await original<typeof import("./pob")>()), ...engine }));
+const engine = vi.hoisted(() => ({ calculate: vi.fn(), tryItem: vi.fn(), passives: vi.fn() }));
+vi.mock("./pob", async (original) => {
+  const real = await original<typeof import("./pob")>();
+  engine.passives.mockImplementation(real.passives);
+  return { ...real, ...engine };
+});
 
 import { App } from "./App";
 import { choiceKey, wickermanKey } from "./buildSettings";
@@ -35,6 +39,7 @@ const trial = (xml: string) => {
 
 beforeEach(() => {
   localStorage.clear();
+  engine.passives.mockClear();
   engine.calculate.mockReset().mockImplementation(async (xml: string) => result(xml));
   engine.tryItem.mockReset().mockImplementation(async (xml: string) => trial(xml));
   vi.stubGlobal("confirm", () => true);
@@ -223,7 +228,10 @@ describe("a PoE2 build", () => {
     expect(screen.queryByRole("heading", { name: /Wickerman|Mercenar|Atlas|Fates|cleanup|audit/i, hidden: true })).toBeNull();
     open("Play");
     expect(panel("Run tracker")).not.toBeNull();
-    expect(panel("Earnings")).toBeNull();
+    // PoE2's own earnings, which never ask for the pathofexile.com cookie.
+    expect(panel("Earnings")).not.toBeNull();
+    expect(screen.queryByLabelText(/Count what I copy/)).not.toBeNull();
+    expect(screen.queryByText(/POESESSID/)).toBeNull();
   });
 
   it("keeps the PoE1 panels on a PoE1 build", async () => {
@@ -309,5 +317,60 @@ describe("the build's screens", () => {
     expect(button("Overview").getAttribute("aria-current")).toBe("page");
     fireEvent.click(button(/^Mine/));
     await waitFor(() => expect(button("Endgame").getAttribute("aria-current")).toBe("page"));
+  });
+});
+
+describe("What should I do next?", () => {
+  const panel = () => within(screen.getByRole("heading", { name: /^What should I do next\?/ }).closest("section")!);
+  const titles = () => panel().getAllByRole("listitem").map((li) => li.querySelector("strong")!.textContent);
+  const show = async () => {
+    fireEvent.click(panel().getByRole("button", { name: "Show my next steps" }));
+    await panel().findByRole("button", { name: "Check again" });
+  };
+
+  it("runs every check with one button, ranks for the goal and leads to the details", async () => {
+    render(<App />);
+    await addBuild();
+    await show();
+    const balanced = titles();
+    expect(balanced).toHaveLength(5);
+    expect(new Set(panel().getAllByRole("button", { name: /^More in/ }).map((b) => b.textContent)).size).toBeGreaterThan(1);
+    // Another goal calculated the same way is ranked again without another check.
+    type("Goal", "damage");
+    expect(panel().getByRole("button", { name: "Check again" })).toBeTruthy();
+    expect(titles()).not.toEqual(balanced);
+    fireEvent.click(panel().getAllByRole("button", { name: /^More in/ })[0]);
+    expect(screen.getByRole("button", { name: "Improve" }).getAttribute("aria-current")).toBe("page");
+  });
+
+  it("still lists what worked when a check fails, and tries that one again", async () => {
+    engine.passives.mockRejectedValueOnce(new Error("engine stopped"));
+    render(<App />);
+    await addBuild();
+    await show();
+    expect(panel().getByText("Left out passives: engine stopped")).toBeTruthy();
+    expect(titles().length).toBeGreaterThan(0);
+    fireEvent.click(panel().getByRole("button", { name: "Check again" }));
+    await waitFor(() => expect(panel().queryByText(/Left out/)).toBeNull());
+    expect(engine.passives).toHaveBeenCalledTimes(2);
+  });
+
+  it("shares its results with the panels on Improve", async () => {
+    render(<App />);
+    await addBuild();
+    await show();
+    open("Improve");
+    fireEvent.click(button("Find passives"));
+    await screen.findByText(/points spent/);
+    expect(engine.passives).toHaveBeenCalledTimes(1);
+  });
+
+  it("leaves PoE1's cleanup out for a PoE2 build", async () => {
+    render(<App />);
+    await addBuild("Two", toPoe2(build()));
+    expect(panel().queryByText(/pantheon/)).toBeNull();
+    await show();
+    expect(panel().queryByText(/Left out|antheon|respeccing/)).toBeNull();
+    expect(titles().length).toBeGreaterThan(0);
   });
 });

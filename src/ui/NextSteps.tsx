@@ -189,7 +189,8 @@ export function NextStepsPanel(props: {
 function Step({ s, game, league, divine, onScreen }: { s: NextStep; game: Game; league: string; divine: number | null; onScreen: (s: ScreenId) => void }) {
   const details = DETAILS[s.source];
   const { buy, gain, price } = s;
-  const totals = gain && [gain.dps !== undefined && `${signed(gain.dps)} DPS`, gain.ehp !== undefined && `${signed(gain.ehp)} effective HP`].filter(Boolean).join(", ");
+  const shown = (x: number | undefined, label: string) => (x !== undefined && Math.abs(x) >= 0.0005 ? [`${signed(x)} ${label}`] : []);
+  const totals = gain && [...shown(gain.dps, "DPS"), ...shown(gain.ehp, "effective HP")].join(", ");
   function trade() {
     if (!buy) return;
     const query = buy.type === "unique" ? uniqueQuery(buy.name, buy.base) : game === "poe2" ? lineageQuery(buy.name) : gemQuery(buy.name, buy.level);

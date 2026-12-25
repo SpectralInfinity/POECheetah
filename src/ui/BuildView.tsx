@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { decodeBuildCode, encodeBuildCode, gameOfSummary } from "../core/buildCode";
-import { GAMES } from "../core/game";
+import { GAMES, type Game } from "../core/game";
 import { activeTier, applyChoice, listTiers, type BuildChoice } from "../core/compare";
 import type { Analysis } from "../core/analysis";
 import { checkBuild } from "../core/health";
@@ -57,10 +57,10 @@ export function BuildView(props: {
   onDelete: () => void;
   screen: ScreenId;
   onScreen: (s: ScreenId) => void;
-  /** The PoE1 league in use, for the earnings (which outlive the build shown). */
-  onPoe1League: (league: string) => void;
+  /** The league in use for the build's game, for the earnings (which outlive the build shown). */
+  onLeagueInUse: (game: Game, league: string) => void;
 }) {
-  const { build, versions, onPoe1League } = props;
+  const { build, versions, onLeagueInUse } = props;
   const latest = versions[0] ?? build.latest;
   const game = gameOfSummary(latest.summary);
   const previous = versions.slice(1).find((v) => v.stats);
@@ -135,8 +135,8 @@ export function BuildView(props: {
   useEffect(() => {
     if (!league) return;
     saveLeagueInUse(league);
-    if (game === "poe1") onPoe1League(league);
-  }, [league, game, onPoe1League]);
+    onLeagueInUse(game, league);
+  }, [league, game, onLeagueInUse]);
   const shown = screenFor(props.screen, game);
 
   return (
@@ -351,7 +351,7 @@ export function BuildView(props: {
             <h3>Not for PoE2 yet</h3>
             <p className="muted small">
               These panels are built on PoE1's rules, so they only show for PoE1 builds: endgame readiness, build cleanup,
-              build audit, Atlas plans, ladder comparison, earnings, and the 3.30 league panels.
+              build audit, Atlas plans, ladder comparison, and the 3.30 league panels.
             </p>
           </section>
         )}

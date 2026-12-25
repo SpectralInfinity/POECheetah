@@ -14,6 +14,7 @@ import {
   takeSnapshot,
 } from "./account";
 import { message } from "./format";
+import { IncomeFigures } from "./IncomeFigures";
 import { savedCharacter, savedLogPath, useRunTracker } from "./runTracker";
 
 const TABS_KEY = (league: string) => `poecheetah.stashTabs.${league}`;
@@ -34,8 +35,6 @@ const writeTabs = (league: string, ids: number[]) => {
 
 /** At most one automatic snapshot this often, to stay well inside GGG's limits. */
 const AUTO_MIN_MS = 3 * 60 * 1000;
-
-const time = (ms: number) => new Date(ms).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
 
 /**
  * Earnings (design doc §3.5): the owner's stash read with their session
@@ -226,64 +225,28 @@ export function Earnings(props: { league: string }) {
 
       {last && (
         <div className="compare">
-          <dl className="stat-grid">
-            <div className="stat">
-              <dt>Net worth (chosen tabs)</dt>
-              <dd>{money(last.total, divine)}</dd>
-            </div>
-            {inc && (
-              <>
-                <div className="stat">
-                  <dt>Per hour played</dt>
-                  <dd>{inc.perHour === null ? "Not known yet" : money(inc.perHour, divine)}</dd>
-                </div>
-                <div className="stat">
-                  <dt>Since the first snapshot</dt>
-                  <dd>{money(inc.change, divine)}</dd>
-                </div>
-                {inc.perMap !== null && (
-                  <div className="stat">
-                    <dt>Per map ({inc.maps} this session)</dt>
-                    <dd>{money(inc.perMap, divine)}</dd>
-                  </div>
-                )}
-              </>
+          <IncomeFigures
+            game="poe1"
+            covers="chosen tabs"
+            snapshots={series}
+            income={inc}
+            divine={divine}
+            onRemove={(id) => void run("", async () => (await store?.remove(id), await refresh()))}
+          >
+            {latest.length > 0 && (
+              <details>
+                <summary className="small">What the last snapshot counted</summary>
+                <ul className="small">
+                  {latest.map((v) => (
+                    <li key={v.index}>
+                      {v.name}: {money(v.chaos, divine)} ({v.top.map((l) => `${l.count}× ${l.name}`).join(", ")}
+                      {v.unpriced > 0 && `; ${v.unpriced} items without a poe.ninja price`})
+                    </li>
+                  ))}
+                </ul>
+              </details>
             )}
-          </dl>
-          {latest.length > 0 && (
-            <details>
-              <summary className="small">What the last snapshot counted</summary>
-              <ul className="small">
-                {latest.map((v) => (
-                  <li key={v.index}>
-                    {v.name}: {money(v.chaos, divine)} ({v.top.map((l) => `${l.count}× ${l.name}`).join(", ")}
-                    {v.unpriced > 0 && `; ${v.unpriced} items without a poe.ninja price`})
-                  </li>
-                ))}
-              </ul>
-            </details>
-          )}
-          <details>
-            <summary className="small">Snapshots ({series.length})</summary>
-            <table className="scenarios small">
-              <tbody>
-                {[...series].reverse().map((s, i, all) => (
-                  <tr key={s.id ?? s.at}>
-                    <td>{time(s.at)}</td>
-                    <td>{money(s.total, divine)}</td>
-                    <td>{all[i + 1] ? money(s.total - all[i + 1].total, divine) : ""}</td>
-                    <td>
-                      {s.id !== undefined && (
-                        <button type="button" className="link" onClick={() => run("", async () => (await store?.remove(s.id!), await refresh()))}>
-                          delete
-                        </button>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </details>
+          </IncomeFigures>
           <p className="muted small">
             Income is the change in value of the chosen tabs, at today's prices when each snapshot was taken: moving
             items in or out of them, buying or selling, also counts. Rares, gems and maps have no poe.ninja price and
