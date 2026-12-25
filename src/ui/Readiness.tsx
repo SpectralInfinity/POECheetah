@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { mapCheck, readiness, THRESHOLDS_330, type ContentVerdict, type MapCheck, type Verdict } from "../core/readiness";
 import { message } from "./format";
+import { MapSearchBox } from "./MapSearch";
 import { readinessCheck } from "./pob";
 
 const CLASS: Record<Verdict, string> = { ready: "fixed", slow: "info", unknown: "info", risky: "warning", "not ready": "critical" };
@@ -91,6 +92,7 @@ export function ReadinessPanel(props: { disabled: boolean; xml: () => Promise<st
           </li>
         </ul>
       )}
+      <MapSearchBox disabled={props.disabled || !!busy} xml={props.xml} />
       {verdicts && (
         <p className="muted small">
           Limits: Path of Building doesn't model boss mechanics (ground effects, adds, phases), assumes you hit the target
