@@ -834,6 +834,25 @@ Checked on the owner's Null Trap export (`docs/test-builds/`): energy shield
 4,665 and effective HP 10,964. It has no traps or weapon, so no damage. For
 traps PoB's combined DPS is the average hit, not hits per second.
 
+### 3.19 Screens (added 2026-12-25, owner's request; built 2026-12-25 as v0.23.0)
+
+A build is five screens instead of one long page (`src/ui/screens.tsx`), under a
+bar that stays in view with what they share: goal, league, tier and assumptions.
+
+| Screen | Panels |
+|---|---|
+| Overview | Stats, what changed, health check, main skill, tiers, update, versions |
+| Improve | Passives, items, honest DPS and gems, cleanup, audit, meta comparison, compare |
+| Item check | Paste or watch the clipboard, pop-out |
+| Endgame | Readiness, map check and search text, Atlas, Fates, Wickerman, mercenary (PoE1 only, so hidden for PoE2) |
+| Play | Run tracker, earnings (PoE1) |
+
+- The other screens are hidden, not removed: results, pasted text and the
+  clipboard watch survive moving between them.
+- Play belongs to no build, so following the log and automatic snapshots go on
+  while builds are switched or added.
+- Still lost when switching builds: that build's results and the clipboard watch.
+
 ### 3.10 Patch impact (added 2026-10-10; built 2026-11-18 as v0.18.0)
 
 When the bundled PoB is updated for a patch, recalculate saved builds and
