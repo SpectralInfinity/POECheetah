@@ -763,6 +763,35 @@ reading the player's current Atlas tree (no official share format; planner
 links need their site), masteries, the league's challenges, and measuring
 plans with the run tracker (§3.4).
 
+### 3.17 Map search text (added 2026-12-25, owner's request; built 2026-12-25)
+
+A text to paste into the stash search in game, so maps with a mod that is
+bad for this build stay dark. Idea from the ExileMCP review (short search
+tokens that no other mod contains, as poe.re also does); the code is ours.
+
+Built as: engine `mapMods(xml)` runs every red map mod PoB calculates and
+the four map curses one at a time in conservative mode (35 mods, 2–8 s).
+`src/core/mapSearch.ts` judges every mod a map can roll:
+
+- **avoid** (ticked): self-damage outpaces regeneration (or regeneration
+  minus the skill's life cost), or the lowest max hit, effective HP or DPS
+  drops by 30% or more;
+- **hurts** (not ticked): any of those, or one damage type's max hit, by 5%+;
+- **PoB can't judge**: listed, tier 17 mods first, for the player to tick;
+- **fine**: no cost PoB can see.
+
+Tier 17 mods with the same first line as a known mod are judged by PoB's red
+map values, so they are at least that bad. The player ticks and unticks;
+the text updates at once. It is `"!a|b|c"`, at most 250 characters: tokens of
+7+ characters first (they clash less with map names), shorter if it wouldn't
+fit. Mods it can't avoid excluding as well are named.
+
+Data: `src/data/map-mods-3.30.0.json` from `scripts/gen-map-mods.py`: poe.re's
+list of map mod texts (credited in the panel; their terms allow small free
+tools), plus 3.30's new suffixes from the patch notes. poe.re's copy is from
+3.29, so a mod reworded in 3.30 could be missing. Unidentified maps show no
+mods, so the search never darkens them.
+
 ### 3.10 Patch impact (added 2026-10-10; built 2026-11-18 as v0.18.0)
 
 When the bundled PoB is updated for a patch, recalculate saved builds and

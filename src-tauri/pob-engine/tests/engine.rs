@@ -482,6 +482,25 @@ fn checks_readiness_against_bosses_and_a_copied_map_and_leaves_the_build_unchang
 }
 
 #[test]
+fn tries_every_map_mod_on_the_build_and_leaves_it_unchanged() {
+    let Some(dir) = pob_dir() else { return };
+    let engine = Engine::start(&dir).expect("engine starts");
+    let xml = include_str!("fixtures/fireball-witch.xml");
+    let before = engine.load_build(xml).expect("build loads");
+    let r = engine.map_mods(xml).expect("map mods");
+    let n = |v: &serde_json::Value| v.as_f64().unwrap_or(0.0);
+    let mods = r["mods"].as_array().unwrap();
+    let find = |key: &str| mods.iter().find(|m| m["key"] == key).unwrap_or_else(|| panic!("no {key}"));
+    assert!(mods.len() >= 30, "PoB's red map mods and the curses, got {}", mods.len());
+    assert!(mods.iter().all(|m| m["lines"][0].is_string()), "every mod has its text");
+    assert!(mods.iter().all(|m| m["key"] != "Mirrored"), "reflect isn't calculated, so it isn't listed");
+    assert_eq!(find("of Stasis")["lines"][0], "Players cannot Regenerate Life, Mana or Energy Shield");
+    assert!(n(&find("Savage")["stats"]["TotalEHP"]) < n(&r["base"]["TotalEHP"]), "more monster damage lowers EHP");
+    assert!(n(&find("Cursed with Elemental Weakness")["stats"]["FireMaximumHitTaken"]) < n(&r["base"]["FireMaximumHitTaken"]));
+    assert_eq!(engine.load_build(xml).expect("build loads again").stats, before.stats);
+}
+
+#[test]
 fn raises_enemy_resistance_without_counting_the_builds_curse_twice() {
     let Some(dir) = pob_dir() else { return };
     let engine = Engine::start(&dir).expect("engine starts");
@@ -580,11 +599,12 @@ fn finds_poe2_passives_without_quest_rewards_and_leaves_the_build_unchanged() {
 fn tries_poe2_items_and_uniques() {
     let Some(dir) = pob_dir_of(Game::Poe2) else { return };
     let engine = Engine::start(&dir).expect("engine starts");
-    let ring = RING.replace("Gold Ring", "Ruby Ring");
+    // Both slots hold a ring with less life than this one.
+    let ring = RING.replace("Gold Ring", "Ruby Ring").replace("+50 to", "+150 to");
     let trial = engine.try_item(STORMWEAVER, &ring, Mode::Configured).expect("item tried");
     assert_eq!(trial.slots.iter().map(|s| s.slot.as_str()).collect::<Vec<_>>(), ["Ring 1", "Ring 2"]);
     for slot in &trial.slots {
-        assert!(slot.stats["Life"] > trial.before["Life"] + 49.0, "life goes up in {}", slot.slot);
+        assert!(slot.replaces.is_some() && slot.stats["Life"] > trial.before["Life"] + 49.0, "life goes up in {}", slot.slot);
     }
 
     let names = ["Kaom's Heart", "Not A Real Unique"].map(String::from);

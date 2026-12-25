@@ -1586,6 +1586,37 @@ function api.readiness(xmlText, mapText)
 	end)
 end
 
+--- Every red map mod PoB calculates and each map curse, one at a time on the
+--- build in conservative mode, for the map search text (design doc §3.17):
+--- the lines each one has on a map (PoB's `%d` placeholders kept) and the
+--- build's stats with it.
+function api.mapMods(xmlText)
+	if xmlText ~= loadedXml then load(xmlText) end
+	return inMode("configured", function(original)
+		local cons = merged(conservativeChanges(original), { enemyIsBoss = "None" })
+		local stats = function(out) return pick(out, READY_KEYS) end
+		local base = readyRun(original, cons, stats)
+		local mods = array({})
+		for _, slot in ipairs({ "Prefix", "Suffix" }) do
+			for _, entry in ipairs(data.mapMods[slot]) do
+				local affix = data.mapMods.AffixData[entry.val]
+				if affix and affix.tooltipLines and not MAP_NOT_MODELLED[entry.val] then
+					local mod = { key = entry.val, slot = slot, modelled = true }
+					mods[#mods + 1] = { key = entry.val, lines = array({ unpack(affix.tooltipLines) }),
+						stats = readyRun(original, merged(cons, mapChanges({ mod }, 16)), stats) }
+				end
+			end
+		end
+		for _, name in ipairs({ "Elemental Weakness", "Enfeeble", "Temporal Chains", "Vulnerability" }) do
+			local mod = { curse = MAP_CURSES[name:lower()] }
+			mods[#mods + 1] = { key = "Cursed with " .. name, lines = array({ "Players are Cursed with " .. name }),
+				stats = readyRun(original, merged(cons, mapChanges({ mod }, 16)), stats) }
+		end
+		readyRun(original, {}, function() end)
+		return { base = base, mods = mods }
+	end)
+end
+
 
 -- Build cleanup (design doc §3.1 dead passives, §3.9 dead supports and
 -- cross-skill effects, §3.14 item 8 mana for every skill).

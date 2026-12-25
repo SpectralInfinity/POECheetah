@@ -459,6 +459,13 @@
   Exposure", elemental reflect and Elemental Weakness says skip for all
   three Righteous Fire builds.
 
+- **Map search text (§3.17, built 2026-12-25, held until PoE2 support is
+  in):** not a session row; from the ExileMCP review. On the test builds (as the
+  app calculates them): Goratha's build avoids 8 mods in 42 characters
+  (`"!ster ch|with el|o all m|annot r|less re"`), the poison Reliquarian 8
+  (among them "chance to avoid Poison", −46% DPS), the
+  Luminary 1. Not checked: the text in the game itself.
+
 ## Usage log (claude.ai → Settings → Usage)
 
 | Date | Session | Window before → after | Weekly before → after | Notes |

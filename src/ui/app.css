@@ -429,3 +429,11 @@ html.overlay-page body {
   cursor: move;
   user-select: none;
 }
+
+/* A long option next to its checkbox: the text wraps beside it. */
+label.option {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 4px 0;
+}

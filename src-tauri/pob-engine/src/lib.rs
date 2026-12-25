@@ -311,6 +311,12 @@ impl Engine {
         self.json("readiness", vec![xml.into(), map_text.unwrap_or("").into()])
     }
 
+    /// Every red map mod PoB calculates and each map curse, one at a time on
+    /// the build (design doc §3.17): `{ base, mods: [{ key, lines, stats }] }`.
+    pub fn map_mods(&self, xml: &str) -> Result<serde_json::Value, String> {
+        self.json("mapMods", vec![xml.into()])
+    }
+
     /// Build cleanup (design doc §3.1, §3.9, §3.14 item 8): each allocated
     /// passive removed with what depends on it, each support gem disabled,
     /// every skill's facts and costs, reservations, and cross-skill effects
@@ -369,6 +375,7 @@ impl Api {
             "skills" => "list the skills",
             "trials" => "try the changes",
             "readiness" => "check endgame readiness",
+            "mapMods" => "try the map mods",
             "cleanup" => "check the build for unused parts",
             "mercenary" => "read the link skills",
             _ => "make a trade search",

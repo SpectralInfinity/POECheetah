@@ -7,6 +7,7 @@ import type { Calculated, CompareResult } from "../core/compare";
 import type { Mode } from "../core/goals";
 import type { ItemTrial } from "../core/itemCheck";
 import type { PassiveCandidate, PassiveResult } from "../core/passives";
+import type { MapModsResult } from "../core/mapSearch";
 import type { ReadinessResult } from "../core/readiness";
 import type { CleanupResult } from "../core/cleanup";
 import type { UniqueTrial, UpgradeResult } from "../core/upgrades";
@@ -135,6 +136,12 @@ export async function trials(
 export async function readinessCheck(xml: string, mapText?: string): Promise<ReadinessResult> {
   if (!isTauri()) return previewReadiness(xml, mapText);
   return invoke<ReadinessResult>("pob_readiness", { xml, mapText: mapText || null });
+}
+
+/** Every map mod PoB calculates, one at a time on the build (design doc §3.17). */
+export async function mapModsCheck(xml: string): Promise<MapModsResult> {
+  if (!isTauri()) return previewMapMods(xml);
+  return invoke<MapModsResult>("pob_map_mods", { xml });
 }
 
 /** Build cleanup (design doc §3.1, §3.9, §3.14 item 8): passives and supports that do nothing, cross-skill effects, skill costs. */
@@ -564,6 +571,22 @@ function previewReadiness(xml: string, mapText?: string): ReadinessResult {
           base: at(1.4),
         }
       : null,
+  };
+}
+
+/** Sample map mods on the same build. */
+function previewMapMods(xml: string): MapModsResult {
+  const base = previewReadiness(xml).mapping;
+  const mod = (key: string, line: string, extra: Stats = {}) => ({ key, lines: [line], stats: { ...base, ...extra } });
+  return {
+    base,
+    mods: [
+      mod("of Smothering", "Players have %d%% less Recovery Rate of Life and Energy Shield", { NetLifeRegen: -120 }),
+      mod("of Exposure", "Players have minus (%d to %d)%% to all maximum Resistances", { NetLifeRegen: -40, FireMaximumHitTaken: 31_000 }),
+      mod("of Stasis", "Players cannot Regenerate Life, Mana or Energy Shield", { NetLifeRegen: -480 }),
+      mod("Savage", "(%d to %d)%% increased Monster Damage", { PhysicalMaximumHitTaken: 12_000, TotalEHP: 37_000 }),
+      mod("Hexproof", "Monsters are Hexproof"),
+    ],
   };
 }
 
