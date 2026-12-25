@@ -2,13 +2,13 @@ import { useState } from "react";
 import { change, pantheonAdvice, supportAdvice, type Analysis, type PantheonGroup } from "../core/analysis";
 import type { Game } from "../core/game";
 import type { Mode } from "../core/goals";
-import { formatPrice, gemPrice, gemQuery, lineageQuery, tradeUrl, type NinjaItemLine, type Price } from "../core/market";
+import { formatPrice, gemQuery, lineageQuery, tradeUrl } from "../core/market";
 import { formatStat, type Stats } from "../core/stats";
 import { message, MODE_TEXT, pct } from "./format";
-import { loadGemPrices, loadLineagePrices, openLink } from "./market";
+import { loadSupportPrices, openLink, type SupportPrices } from "./market";
 
 export function DeepAnalysis(props: { game: Game; mode: Mode; league: string; disabled: boolean; onRun: (mode: Mode) => Promise<Analysis> }) {
-  const [result, setResult] = useState<{ analysis: Analysis; mode: Mode; gems: GemPrices } | null>(null);
+  const [result, setResult] = useState<{ analysis: Analysis; mode: Mode; gems: SupportPrices } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -20,12 +20,7 @@ export function DeepAnalysis(props: { game: Game; mode: Mode; league: string; di
       const league = props.league;
       const [analysis, gems] = await Promise.all([
         props.onRun(mode),
-        league
-          ? (props.game === "poe2" ? loadLineagePrices(league).then(lineagePrices) : loadGemPrices(league).then(poe1GemPrices)).then(
-              (g) => ({ ...g, league, error: "" }),
-              (e) => ({ priceOf: null, divine: null, league, error: message(e) }),
-            )
-          : Promise.resolve({ priceOf: null, divine: null, league, error: "No league chosen" }),
+        loadSupportPrices(league, props.game),
       ]);
       setResult({ analysis, mode, gems });
     } catch (e) {
@@ -111,28 +106,7 @@ export function DeepAnalysis(props: { game: Game; mode: Mode; league: string; di
   );
 }
 
-const poe1GemPrices = ({ gems, divine }: { gems: NinjaItemLine[]; divine: number | null }) => ({
-  priceOf: (name: string, level: number) => gemPrice(gems, name, level),
-  divine,
-});
-
-const lineagePrices = ({ lineage, divine }: { lineage: Map<string, number>; divine: number | null }) => ({
-  priceOf: (name: string): Price | null => {
-    const price = lineage.get(name);
-    return price === undefined ? null : { chaos: price, thin: false };
-  },
-  divine,
-});
-
-interface GemPrices {
-  /** A support's price; null when prices couldn't be loaded. */
-  priceOf: ((name: string, level: number) => Price | null) | null;
-  divine: number | null;
-  league: string;
-  error: string;
-}
-
-function Supports({ game, analysis, mode, gems }: { game: Game; analysis: Analysis; mode: Mode; gems: GemPrices }) {
+function Supports({ game, analysis, mode, gems }: { game: Game; analysis: Analysis; mode: Mode; gems: SupportPrices }) {
   if (!analysis.supports) return <p className="muted small">No support gems to rank for the main skill.</p>;
   const priced = gems.priceOf !== null;
   const advice = supportAdvice(analysis.supports, 5, gems.priceOf ?? undefined);

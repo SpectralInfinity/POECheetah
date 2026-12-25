@@ -11,7 +11,7 @@ import { formatStat } from "../core/stats";
 import type { BuildVersion, SavedBuild } from "../data/builds";
 import { describeBuild, message, MODE_TEXT, when } from "./format";
 import { loadLeagues, savedLeague, saveLeague, saveLeagueInUse } from "./market";
-import { audit, calculate, type PobResult } from "./pob";
+import { audit, calculate, cleanupCheck, type PobResult } from "./pob";
 import { saveChoice, savedChoice } from "./choice";
 import { AtlasPanel } from "./Atlas";
 import { BuildAudit } from "./Audit";
@@ -23,6 +23,8 @@ import { ItemCheckPanel } from "./ItemCheck";
 import { MercenaryPanel } from "./Mercenary";
 import { MetaComparison } from "./Meta";
 import { Changes, Health, PatchImpactPanel, SkillList, StatGrid, TierTable } from "./Overview";
+import { NextStepsPanel } from "./NextSteps";
+import { useOnce } from "./once";
 import { NextPassives } from "./Passives";
 import { ReadinessPanel } from "./Readiness";
 import { Screen, screenFor, screensFor, type ScreenId } from "./screens";
@@ -112,6 +114,15 @@ export function BuildView(props: {
   const poe1 = Boolean(stats) && game === "poe1";
   const variant = `${latest.id}-${tierTitle}-${JSON.stringify(choice.main?.[tierTitle] ?? null)}`;
   const run = <T,>(fn: (xml: string) => Promise<T>) => async () => fn(xml ?? applyChoice(await decodeBuildCode(latest.code)));
+
+  // Shared by the "What should I do next?" list and the panels it draws on, so neither calculates again what the other has.
+  const once = useOnce();
+  const onPassives = (m: Mode) => run((x) => once(["passives", m, x], () => props.onPassives(x, m)))();
+  const onUpgrades = (m: Mode, names: string[]) => run((x) => once(["upgrades", m, x, ...names], () => props.onUpgrades(x, m, names)))();
+  const onAnalyse = (m: Mode) => run((x) => once(["analyse", m, x], () => props.onAnalyse(x, m)))();
+  // Under the build's own settings: conservative mode would switch off
+  // charges and buffs the build really has, and call their passives dead.
+  const onCleanup = run((x) => once(["cleanup", x], () => cleanupCheck(x, "configured")));
 
   useEffect(() => {
     loadLeagues(game)
@@ -250,6 +261,25 @@ export function BuildView(props: {
           ) : null}
         </section>
 
+        {stats && (
+          <NextStepsPanel
+            key={`n${variant}`}
+            game={game}
+            goal={goal}
+            mode={mode}
+            league={league}
+            level={latest.summary.level}
+            stats={stats}
+            mainSkill={mainSkill}
+            disabled={props.disabled}
+            onPassives={onPassives}
+            onUpgrades={onUpgrades}
+            onAnalyse={onAnalyse}
+            onCleanup={onCleanup}
+            onScreen={props.onScreen}
+          />
+        )}
+
         {latest.stats && latest.previous && !custom && (
           <PatchImpactPanel
             previous={latest.previous}
@@ -343,7 +373,7 @@ export function BuildView(props: {
             goal={goal}
             mode={mode}
             disabled={props.disabled}
-            onRun={(m) => run((x) => props.onPassives(x, m))()}
+            onRun={onPassives}
           />
         )}
 
@@ -355,16 +385,16 @@ export function BuildView(props: {
             mode={mode}
             league={league}
             disabled={props.disabled}
-            onRun={(m, names) => run((x) => props.onUpgrades(x, m, names))()}
+            onRun={onUpgrades}
             onRareSearch={(m, slot, weights) => run((x) => props.onRareSearch(x, m, slot, weights))()}
           />
         )}
 
         {stats && (
-          <DeepAnalysis key={`a${variant}`} game={game} mode={mode} league={league} disabled={props.disabled} onRun={(m) => run((x) => props.onAnalyse(x, m))()} />
+          <DeepAnalysis key={`a${variant}`} game={game} mode={mode} league={league} disabled={props.disabled} onRun={onAnalyse} />
         )}
 
-        {poe1 && <CleanupPanel key={`cl${variant}`} disabled={props.disabled} xml={run((x) => Promise.resolve(x))} />}
+        {poe1 && <CleanupPanel key={`cl${variant}`} disabled={props.disabled} onRun={onCleanup} />}
 
         {poe1 && (
           <BuildAudit

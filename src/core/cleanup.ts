@@ -114,6 +114,8 @@ export interface PassiveFinding {
   verdict: PassiveVerdict;
   text: string;
   masteries: string[];
+  /** Dead only because a charge the build generates is off in PoB's settings: not one to respec. */
+  settingsOff?: boolean;
 }
 
 /**
@@ -178,15 +180,17 @@ export function passiveFindings(r: CleanupResult): PassiveFinding[] {
       continue;
     }
     let text = "Changes nothing Path of Building measures (damage, defences, regeneration, mana).";
+    let settingsOff = false;
     for (const kind of ["endurance", "frenzy", "power"] as const) {
       if (p.lines.some((l) => CHARGE_LINE[kind].test(l)) && !r.charges[kind]) {
         const generator = r.lines.some((l) => GENERATOR[kind].test(l));
+        settingsOff ||= generator;
         text = generator
           ? `Your build can generate ${kind} charges but PoB's settings have them off: turn them on in PoB to see this point's worth.`
           : `Nothing in your build generates ${kind} charges, so more maximum charges do nothing.`;
       }
     }
-    out.push({ ...base, verdict: "dead", text });
+    out.push({ ...base, verdict: "dead", text, ...(settingsOff && { settingsOff }) });
   }
   const order: PassiveVerdict[] = ["dead", "mana", "mapping", "requirement"];
   return out.sort((x, y) => order.indexOf(x.verdict) - order.indexOf(y.verdict) || x.name.localeCompare(y.name));

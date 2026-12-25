@@ -2,6 +2,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import {
   divinePrice,
+  gemPrice,
   ninjaCurrencyUrl,
   ninjaItemsUrl,
   ninjaPoe2ExchangeUrl,
@@ -19,8 +20,10 @@ import {
   UniquePrices,
   type NinjaCurrencyLine,
   type NinjaItemLine,
+  type Price,
 } from "../core/market";
 import type { Game } from "../core/game";
+import { message } from "./format";
 import { isTauri } from "../data/db";
 import { dictionaryUrl, ladderFor, ladderSearchUrl, parseDictionary, parseLadderSearch, type LadderSearch } from "../core/ladder";
 // Browser preview (`npm run dev`) has no network access through the app: the made-up test data stands in.
@@ -107,6 +110,33 @@ export async function loadGemPrices(league: string): Promise<{ gems: NinjaItemLi
 export async function loadLineagePrices(league: string): Promise<{ lineage: Map<string, number>; divine: number | null }> {
   const { id, rates } = await poe2Economy(league);
   return { lineage: parsePoe2Exchange(await getJson(ninjaPoe2ExchangeUrl(id, "LineageSupportGems")), rates), divine: rates.divine };
+}
+
+export interface SupportPrices {
+  /** A support's price; null when prices couldn't be loaded. */
+  priceOf: ((name: string, level: number) => Price | null) | null;
+  divine: number | null;
+  league: string;
+  error: string;
+}
+
+/** What support gems cost in `league`. Never fails: without prices the supports are still ranked. */
+export async function loadSupportPrices(league: string, game: Game): Promise<SupportPrices> {
+  if (!league) return { priceOf: null, divine: null, league, error: "No league chosen" };
+  try {
+    if (game === "poe2") {
+      const { lineage, divine } = await loadLineagePrices(league);
+      const priceOf = (name: string): Price | null => {
+        const price = lineage.get(name);
+        return price === undefined ? null : { chaos: price, thin: false };
+      };
+      return { priceOf, divine, league, error: "" };
+    }
+    const { gems, divine } = await loadGemPrices(league);
+    return { priceOf: (name, level) => gemPrice(gems, name, level), divine, league, error: "" };
+  } catch (e) {
+    return { priceOf: null, divine: null, league, error: message(e) };
+  }
 }
 
 /** Opens a web page (a trade search) in the player's browser. */
