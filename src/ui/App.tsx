@@ -373,7 +373,7 @@ function BuildView(props: {
   }, [xml, custom, attempt]);
   const stats = custom ? chosen?.stats ?? null : latest.stats;
   const mainSkill = custom ? chosen?.mainSkill ?? null : latest.mainSkill;
-  /** Panels built on PoE1's rules or leagues (design doc §3.17). */
+  /** Panels built on PoE1's rules or leagues (design doc §3.18). */
   const poe1 = Boolean(stats) && game === "poe1";
   const variant = `${latest.id}-${tierTitle}-${JSON.stringify(choice.main?.[tierTitle] ?? null)}`;
   const run = <T,>(fn: (xml: string) => Promise<T>) => async () => fn(xml ?? applyChoice(await decodeBuildCode(latest.code)));

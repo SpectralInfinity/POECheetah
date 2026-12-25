@@ -4,7 +4,7 @@ Instructions for every coding agent working here: Codex and most agents read thi
 directly; Claude Code reads it through `CLAUDE.md`. Skills live in `.claude/skills/<name>/SKILL.md`;
 Claude Code runs them as `/<name>`, other agents read and follow the file.
 
-Windows desktop app that tells Path of Exile players what to do next for their
+Windows desktop app that tells Path of Exile (1 and 2) players what to do next for their
 build: passives, item upgrades, farming and currency, league mechanics.
 Product spec: `docs/product-design.md`. §0 (decisions), §5 (stack) and §7
 (session plan) are the source of truth for what to build now. Progress and
@@ -15,7 +15,7 @@ usage log: `docs/progress.md`.
 - Tauri 2 desktop app for Windows
 - React + TypeScript + Vite for the UI; npm as package manager
 - Path of Building Community, run headless, does all build calculations
-  (design doc §5.1). Don't reimplement PoB's math.
+  (design doc §5.1), and its PoE2 fork those of PoE2 builds (§3.18). Don't reimplement PoB's math.
 - Tests: Vitest for TypeScript (`*.test.tsx` for components, in jsdom), `cargo test --workspace` (in `src-tauri/`) for Rust
 
 ## Layout
@@ -28,7 +28,8 @@ usage log: `docs/progress.md`.
 - `src-tauri/pob-engine/` — PoB run headless in embedded LuaJIT (design doc
   §5.1). PoB itself is downloaded to `src-tauri/pob/` (git-ignored) by
   `scripts/fetch-pob.sh`; run it before `cargo test` or `npm run tauri dev`.
-  Bump PoB by editing `src-tauri/pob-version.txt`.
+  PoE2's goes to `src-tauri/pob2/`. Bump PoB by editing `src-tauri/pob-version.txt`
+  (PoE1) or `src-tauri/pob2-version.txt` (PoE2: only the repo's `v0.x` tags).
 - `.github/workflows/` — CI: tests on Linux; Windows installer on `windows-latest`.
   To save Actions minutes and storage, CI runs tests on pull requests only (not
   on branch pushes or merges to `main`; run the tests locally before pushing),
@@ -49,7 +50,9 @@ usage log: `docs/progress.md`.
 - Releasing: bump the version (three files), merge to main, then either push a
   `v<version>` tag or run the CI workflow by hand on `main` with "release"
   ticked (the cloud environment's git proxy refuses tags).
-- Prices are in chaos orb equivalents (number); league names come from data,
+- Two games: pass a build's `Game` (`src/core/game.ts`) to anything that depends on
+  its rules; a panel built on PoE1's rules stays hidden for PoE2 builds.
+- Prices are in chaos orb equivalents, exalted for PoE2 (number); league names come from data,
   never hard-coded.
 - UI changes: check them with `npm run dev` (browser preview: in-memory
   builds, sample stats, no PoB).

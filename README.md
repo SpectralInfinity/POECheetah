@@ -1,6 +1,6 @@
 # POE Cheetah
 
-A Windows app that tells you what to do next for your Path of Exile build:
+A Windows app that tells you what to do next for your Path of Exile 1 or 2 build:
 which passives to take, which items to buy, what to farm and how to make
 currency. It runs Path of Building behind the scenes and ranks every option by
 how much it improves your build for what it costs.

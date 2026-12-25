@@ -1,5 +1,5 @@
 /**
- * The two games the app knows (design doc §3.17). A build's game comes from its
+ * The two games the app knows (design doc §3.18). A build's game comes from its
  * Path of Building code, and decides which Path of Building calculates it,
  * which market prices it and which panels apply.
  */

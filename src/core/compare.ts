@@ -1,3 +1,4 @@
+import { gameOf } from "./game";
 import { change } from "./analysis";
 import { avoidsDrawbacks, goalGain, type Goal, type Mode } from "./goals";
 import { drawbacks } from "./passives";
@@ -330,6 +331,8 @@ function setSockets(xml: string, sockets: string): string {
  * load when their source is gone, which shifts PoB's main group index. Leaves
  * them out of the active skill set (except the main group; PoB adds back what
  * the build still grants, at the end) and points the index at the same group.
+ * In PoE2 a granted skill can hold support gems the player socketed, so those
+ * groups move to the end instead.
  */
 export function pinMainGroup(xml: string): string {
   const skills = first(xml, "Skills");
@@ -341,13 +344,20 @@ export function pinMainGroup(xml: string): string {
   const holder = set ?? { start: 0, end: skills.text.length, text: skills.text };
   const groups = spans(holder.text, "Skill");
   const main = Number(attr(build.text, "mainSocketGroup")) || 1;
+  const keep = gameOf(xml) === "poe2";
   let text = holder.text;
   let shift = 0;
+  let moved = "";
   groups.forEach((g, i) => {
     if (i + 1 === main || attr(g.text, "source") === null) return;
-    text = text.replace(g.text, "");
+    text = text.replace(g.text, () => "");
+    if (keep) moved += g.text;
     if (i + 1 < main) shift++;
   });
+  if (moved) {
+    const last = spans(text, "Skill").at(-1);
+    text = last ? text.slice(0, last.end) + moved + text.slice(last.end) : holder.text;
+  }
   if (text === holder.text) return xml;
   const newSkills = splice(skills.text, holder, text);
   const out = splice(xml, skills, newSkills);

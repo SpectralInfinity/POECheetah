@@ -195,7 +195,7 @@ async fn pob_readiness(app: tauri::AppHandle, xml: String, map_text: Option<Stri
 /// Every map mod PoB calculates, one at a time on the build (design doc §3.17).
 #[tauri::command]
 async fn pob_map_mods(app: tauri::AppHandle, xml: String) -> Result<Compared, String> {
-    tauri::async_runtime::spawn_blocking(move || engine(&app)?.map_mods(&xml))
+    tauri::async_runtime::spawn_blocking(move || engine_for(&app, &xml)?.map_mods(&xml))
         .await
         .map_err(|e| format!("Path of Building stopped: {e}"))?
 }

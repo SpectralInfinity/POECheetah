@@ -144,6 +144,11 @@ describe("mixed builds", () => {
     expect(pinMainGroup(grantedMain)).toContain("Tiger");
     expect(pinMainGroup(grantedMain)).toContain('mainSocketGroup="1"');
     expect(pinMainGroup(MINE)).toBe(MINE);
+
+    // PoE2: a granted skill keeps the supports the player put in it, after the main group.
+    const poe2 = pinMainGroup(`<PathOfBuilding2>${xml}</PathOfBuilding2>`);
+    expect(poe2).toContain('mainSocketGroup="2"');
+    expect([...poe2.matchAll(/nameSpec="(\w+)"/g)].map((m) => m[1])).toEqual(["Aura", "Main", "Tiger", "Spiders"]);
   });
 
   it("counts the tree and gem changes", () => {

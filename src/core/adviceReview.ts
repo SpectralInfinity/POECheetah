@@ -77,7 +77,7 @@ function passiveText(a: PassiveAdvice, noDamage: boolean): string {
   return `${a.name}${alike} [${a.kind}, ${cost}]${what}: ${effect}${via}${swap}`;
 }
 
-/** Every piece of advice for one build. PoE2 builds get only the parts the app shows for them (design doc §3.17). */
+/** Every piece of advice for one build. PoE2 builds get only the parts the app shows for them (design doc §3.18). */
 export function reviewItems(build: string, dump: AdviceDump, level: number, game: Game = "poe1"): ReviewItem[] {
   const items: ReviewItem[] = [];
   const add = (goal: Goal | null, family: Family, subject: string, text: string, rank: number) =>

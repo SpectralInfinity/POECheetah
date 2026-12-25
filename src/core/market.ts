@@ -208,7 +208,7 @@ export function gemQuery(name: string, level: number) {
   };
 }
 
-// --- PoE2 (design doc §3.17) ---------------------------------------------------------
+// --- PoE2 (design doc §3.18) ---------------------------------------------------------
 // The economy pages poe.ninja supports for other apps (https://poe.ninja/docs/api).
 
 const NINJA_POE2 = "https://poe.ninja/poe2/api/economy";

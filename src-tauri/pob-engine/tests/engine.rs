@@ -544,7 +544,7 @@ fn cleans_up_passives_supports_and_costs_and_leaves_the_build_unchanged() {
     assert_eq!(engine.load_build(&xml).expect("build loads again").stats, before.stats);
 }
 
-// --- PoE2 (design doc §3.17) ---------------------------------------------------------
+// --- PoE2 (design doc §3.18) ---------------------------------------------------------
 
 /// Made up: a level 90 Stormweaver casting Spark, without the campaign's rewards.
 const STORMWEAVER: &str = include_str!("fixtures/poe2-stormweaver.xml");
