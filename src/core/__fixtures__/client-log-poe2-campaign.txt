@@ -1,0 +1,19 @@
+2026/12/20 19:59:50 ***** LOG FILE OPENING *****
+2026/12/20 20:00:00 1000 2caa22f9 [DEBUG Client 5240] Generating level 44 area "G3_town" with seed 1
+2026/12/20 20:00:01 1001 775aed1e [INFO Client 5240] [SCENE] Set Source [(null)]
+2026/12/20 20:00:02 1002 775aed1e [INFO Client 5240] [SCENE] Set Source [Ziggurat Encampment]
+2026/12/20 20:01:00 1060 2caa22f9 [DEBUG Client 5240] Generating level 34 area "G3_2_1" with seed 501
+2026/12/20 20:01:02 1062 775aed1e [INFO Client 5240] [SCENE] Set Source [Infested Barrens]
+2026/12/20 20:01:03 1063 4cba6a94 [INFO Client 5240] [LOADING SCREEN] (Infested Barrens) Duration = 1.99336 seconds
+2026/12/20 20:03:00 1180 775aed1e [INFO Client 5240] [SCENE] Set Source [Act 3]
+2026/12/20 20:03:04 1184 775aed1e [INFO Client 5240] [SCENE] Set Source [Infested Barrens]
+2026/12/20 20:04:00 1240 3ef23348 [INFO Client 5240] : Story_Exile has been slain.
+2026/12/20 20:05:00 1300 3ef23347 [INFO Client 5240] : Story_Exile (Monk) is now level 33
+2026/12/20 20:06:02 1362 2caa22f9 [DEBUG Client 5240] Generating level 35 area "G3_3" with seed 502
+2026/12/20 20:06:02 1362 775aed1e [INFO Client 5240] [SCENE] Set Source [Jungle Ruins]
+2026/12/20 20:07:02 1422 3ef23348 [INFO Client 5240] : Story_Exile has committed suicide.
+2026/12/20 20:08:02 1482 2caa22f9 [DEBUG Client 5240] Generating level 44 area "G3_town" with seed 1
+2026/12/20 20:08:02 1482 775aed1e [INFO Client 5240] [SCENE] Set Source [Ziggurat Encampment]
+2026/12/20 20:09:02 1542 2caa22f9 [DEBUG Client 5240] Generating level 34 area "G3_2_1" with seed 501
+2026/12/20 20:09:02 1542 775aed1e [INFO Client 5240] [SCENE] Set Source [Infested Barrens]
+2026/12/20 20:10:02 1602 3ef23348 [INFO Client 5240] : Story_Exile has been slain.

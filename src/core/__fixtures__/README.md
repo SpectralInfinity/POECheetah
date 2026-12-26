@@ -21,3 +21,5 @@ Shapes checked against the live API on 2026-10-10 (`https://poe.ninja/poe1/api/`
 - `client-log-poe2.txt`: PoE2 log lines, made up as above. The area generation
   line's shape is from a player's log on the official forum; the `[SCENE]` line's
   is from community tools and not yet confirmed on a real log.
+- `client-log-poe2-campaign.txt`: the same for the campaign (Act 3), made up;
+  the shapes are those community tools report from real 1.0 logs.

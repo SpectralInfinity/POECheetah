@@ -1,12 +1,13 @@
 import { useEffect, useState } from "react";
-import { clock, sessionStats, type Session } from "../core/gamelog";
+import { GAMES } from "../core/game";
+import { clock, gameOfLog, sessionStats, type Session, type Zone } from "../core/gamelog";
 import { isTauri } from "../data/db";
 import { message } from "./format";
 import {
   logCandidates,
-  saveCharacter,
+  saveCharacters,
   saveLogPath,
-  savedCharacter,
+  savedCharacters,
   savedLogPath,
   setOverlayClickThrough,
   toggleOverlay,
@@ -14,21 +15,29 @@ import {
 } from "./runTracker";
 
 const time = (ms: number) => new Date(ms).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+/** The time, with the day when it isn't today. */
+const when = (ms: number) =>
+  new Date(ms).toDateString() === new Date().toDateString()
+    ? time(ms)
+    : `${new Date(ms).toLocaleDateString([], { month: "short", day: "numeric" })}, ${time(ms)}`;
+const count = (n: number, what: string) => `${n} ${what}${n === 1 ? "" : "s"}`;
 const one = (x: number) => (Math.round(x * 10) / 10).toString();
 
 /** Run tracker (design doc §3.4): maps per hour, time per map, deaths and leveling from the game's log. */
 export function RunTracker() {
   const [path, setPath] = useState(savedLogPath());
-  const [character, setCharacter] = useState(savedCharacter());
+  const [characters, setCharacters] = useState(savedCharacters());
   const [candidates, setCandidates] = useState<string[]>([]);
   const [live, setLive] = useState(false);
   const [overlay, setOverlay] = useState(false);
   const [clickThrough, setClickThrough] = useState(false);
   const [overlayError, setOverlayError] = useState("");
-  const { session, stale, error, load, loaded } = useRunTracker(path, character, live);
+  const { session, stale, error, load, loaded, file, logGame } = useRunTracker(path, characters, live);
+  // The name belongs to the game whose log is shown (or chosen, before reading one).
+  const nameGame = live || loaded ? logGame : gameOfLog(path);
 
   useEffect(() => {
-    logCandidates()
+    logCandidates(savedLogPath())
       .then((found) => {
         setCandidates(found);
         setPath((p) => p || found[0] || "");
@@ -38,8 +47,8 @@ export function RunTracker() {
 
   async function start(follow: boolean) {
     saveLogPath(path);
-    saveCharacter(character);
-    await load();
+    saveCharacters(characters);
+    await load(follow);
     setLive(follow);
   }
 
@@ -47,7 +56,7 @@ export function RunTracker() {
     setOverlayError("");
     try {
       saveLogPath(path);
-      saveCharacter(character);
+      saveCharacters(characters);
       setOverlay(await toggleOverlay());
       setClickThrough(false);
     } catch (e) {
@@ -59,8 +68,9 @@ export function RunTracker() {
     <section className="panel">
       <h3>Run tracker</h3>
       <p className="muted small">
-        Reads the game's log (Client.txt, read only) for areas, deaths and level-ups: maps per hour, time per map,
-        deaths per map and leveling speed. The log has no loot or damage.
+        Reads the game's log (Client.txt, read only) for areas, deaths and level-ups: story areas and acts, maps per
+        hour, time and deaths in each, and leveling speed. Following live, it switches to whichever game you're playing.
+        The log has no loot or damage.
       </p>
       <label className="small league">
         Log file:{" "}
@@ -80,7 +90,10 @@ export function RunTracker() {
       </label>
       <label className="small league">
         Character:{" "}
-        <input value={character} onChange={(e) => setCharacter(e.target.value)} placeholder="found from level-ups" aria-label="Character name" />
+        <input
+          value={characters[nameGame]}
+          onChange={(e) => setCharacters((c) => ({ ...c, [nameGame]: e.target.value }))}
+          placeholder="found from level-ups" aria-label="Character name" />
       </label>
       <div className="actions">
         <button type="button" className={loaded ? "secondary" : ""} onClick={() => start(false)} disabled={!path}>
@@ -115,6 +128,12 @@ export function RunTracker() {
         </p>
       )}
       {(error || overlayError) && <p className="error">{error || overlayError}</p>}
+      {live && loaded && (
+        <p className="muted small">
+          Following {GAMES[logGame].label}: {file}
+          {stale && session && <>. Nothing new in it since {when(session.end)}.</>}
+        </p>
+      )}
       {session && <SessionView session={session} live={live && !stale} />}
     </section>
   );
@@ -126,23 +145,39 @@ function SessionView({ session, live }: { session: Session; live: boolean }) {
   return (
     <div className="compare">
       <p className="small">
-        {live ? "This session" : "Last session"}: {time(session.start)}–{time(session.end)}
+        {live ? "This session" : "Last session"}: {when(session.start)}–{time(session.end)}
         {session.character && <> · {session.character}</>}
         {session.afk > 0 && <> · {clock(session.afk)} AFK left out</>}
       </p>
       <dl className="stat-grid">
-        <div className="stat">
-          <dt>Maps per hour</dt>
-          <dd>{one(st.mapsPerHour)}</dd>
-        </div>
-        <div className="stat">
-          <dt>Maps</dt>
-          <dd>{st.maps}</dd>
-        </div>
-        <div className="stat">
-          <dt>Median map</dt>
-          <dd>{st.maps ? clock(st.medianMap) : "–"}</dd>
-        </div>
+        {st.zones > 0 && (
+          <>
+            <div className="stat">
+              <dt>Story areas</dt>
+              <dd>{st.zones}</dd>
+            </div>
+            <div className="stat">
+              <dt>Median story area</dt>
+              <dd>{clock(st.medianZone)}</dd>
+            </div>
+          </>
+        )}
+        {(st.maps > 0 || st.zones === 0) && (
+          <>
+            <div className="stat">
+              <dt>Maps per hour</dt>
+              <dd>{one(st.mapsPerHour)}</dd>
+            </div>
+            <div className="stat">
+              <dt>Maps</dt>
+              <dd>{st.maps}</dd>
+            </div>
+            <div className="stat">
+              <dt>Median map</dt>
+              <dd>{st.maps ? clock(st.medianMap) : "–"}</dd>
+            </div>
+          </>
+        )}
         <div className="stat">
           <dt>Deaths</dt>
           <dd>{session.deaths}</dd>
@@ -203,23 +238,53 @@ function SessionView({ session, live }: { session: Session; live: boolean }) {
           </table>
         </details>
       )}
+      {session.zones.length > 0 && (
+        <details open={session.playing === "campaign"}>
+          <summary className="small">Story areas ({session.zones.length})</summary>
+          <table className="scenarios small">
+            <thead>
+              <tr>
+                <th>First entered</th>
+                <th>Area</th>
+                <th>Act</th>
+                <th>Level</th>
+                <th>Time inside</th>
+                <th>Deaths</th>
+              </tr>
+            </thead>
+            <tbody>
+              {[...session.zones].reverse().map((z) => (
+                <tr key={`${z.act} ${z.area} ${z.start}`}>
+                  <td>{time(z.start)}</td>
+                  <td>{z.area}</td>
+                  <td>{z.act}</td>
+                  <td>{z.level ?? "?"}</td>
+                  <td>{clock(z.active)}</td>
+                  <td>{z.deaths}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </details>
+      )}
       <p className="muted small">
-        A run is one map, through any number of portals; time in your hideout or town isn't the map's. A break of 30
+        A run is one map, through any number of portals; time in your hideout or town isn't the map's. A story area counts
+        once, however often you go back. A break of 30
         minutes starts a new session.
       </p>
     </div>
   );
 }
 
-/** The overlay window: the current area's timer, maps per hour, deaths and leveling, following the log live. */
+/** The overlay window: the current area's timer, story areas or maps, deaths and leveling, following the log live. */
 export function RunOverlay() {
   const path = savedLogPath();
-  const { session, stale, error, load } = useRunTracker(path, savedCharacter(), true);
+  const { session, stale, error, load, logGame } = useRunTracker(path, savedCharacters(), true);
 
   useEffect(() => {
     document.title = "POE Cheetah · Runs";
     document.documentElement.classList.add("overlay-page");
-    void load();
+    void load(true);
   }, [load]);
 
   if (!path) return <div className="overlay" data-tauri-drag-region>Choose the game's log in the main window first.</div>;
@@ -227,12 +292,13 @@ export function RunOverlay() {
   if (!session) return <div className="overlay" data-tauri-drag-region>Waiting for the game's log…</div>;
   const st = sessionStats(session);
   const here = session.current;
+  const zone = session.zones.reduce<Zone | null>((a, z) => (a && a.end > z.end ? a : z), null);
   return (
     <div className="overlay" data-tauri-drag-region>
       <div data-tauri-drag-region>
         {stale ? (
           <span className="muted" data-tauri-drag-region>
-            Last session, ended {time(session.end)}
+            No new lines from {GAMES[logGame].label} since {when(session.end)}
           </span>
         ) : (
           <>
@@ -242,10 +308,18 @@ export function RunOverlay() {
         )}
       </div>
       <div data-tauri-drag-region>
-        {one(st.mapsPerHour)} maps/h · {st.maps} maps · median {st.maps ? clock(st.medianMap) : "–"}
+        {session.playing === "campaign" && zone ? (
+          <>
+            {zone.act} · {count(st.zones, "story area")} · median {clock(st.medianZone)}
+          </>
+        ) : (
+          <>
+            {one(st.mapsPerHour)} maps/h · {count(st.maps, "map")} · median {st.maps ? clock(st.medianMap) : "–"}
+          </>
+        )}
       </div>
       <div data-tauri-drag-region>
-        {session.deaths} death{session.deaths === 1 ? "" : "s"}
+        {count(session.deaths, "death")}
         {st.leveling && <> · level {st.leveling.to} · {one(st.leveling.perHour)}/h</>}
       </div>
     </div>
