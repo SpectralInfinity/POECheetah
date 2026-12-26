@@ -7,7 +7,7 @@ import { money } from "./account";
 import { message } from "./format";
 import { IncomeFigures } from "./IncomeFigures";
 import { loadPoe2Prices, type Poe2Prices } from "./market";
-import { savedCharacter, savedLogPath, useRunTracker } from "./runTracker";
+import { savedCharacters, savedLogPath, useRunTracker } from "./runTracker";
 import { useClipboardText } from "./useClipboardText";
 
 const LIST_KEY = (league: string) => `poecheetah.holdings.poe2.${league}`;
@@ -69,9 +69,9 @@ export function EarningsPoe2({ league, active }: { league: string; /** On screen
   }, [wanted, league]);
 
   const path = savedLogPath();
-  const { session, load: loadLog } = useRunTracker(path, savedCharacter(), active && path !== "");
+  const { session, load: loadLog } = useRunTracker(path, savedCharacters(), active && path !== "", "poe2");
   useEffect(() => {
-    if (active && path) void loadLog();
+    if (active && path) void loadLog(true);
   }, [active, path, loadLog]);
 
   useClipboardText(watch, (text) => {

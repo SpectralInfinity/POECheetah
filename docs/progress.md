@@ -499,6 +499,10 @@
   build at 100 ex +56% for Damage against +20%. Check once in the installed app: real prices, and that the search
   takes under a minute.
 
+- **Live tracking in PoE2's story (§3.4, built 2026-12-26 as v0.24.1):** not a session
+  row; the owner's report. Check once in the installed app: in PoE2's campaign, the
+  overlay names the area you're in, its act and your deaths within a few seconds.
+
 ## Usage log (claude.ai → Settings → Usage)
 
 | Date | Session | Window before → after | Weekly before → after | Notes |

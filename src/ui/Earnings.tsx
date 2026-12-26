@@ -15,7 +15,7 @@ import {
 } from "./account";
 import { message } from "./format";
 import { IncomeFigures } from "./IncomeFigures";
-import { savedCharacter, savedLogPath, useRunTracker } from "./runTracker";
+import { savedCharacters, savedLogPath, useRunTracker } from "./runTracker";
 
 const TABS_KEY = (league: string) => `poecheetah.stashTabs.${league}`;
 const readTabs = (league: string): number[] => {
@@ -121,11 +121,11 @@ export function Earnings(props: { league: string }) {
   );
 
   // Automatic snapshots: after each map, once back in the hideout or town (run tracker, §3.4).
-  const { session, load: loadLog } = useRunTracker(auto ? savedLogPath() : "", savedCharacter(), auto);
+  const { session, load: loadLog } = useRunTracker(auto ? savedLogPath() : "", savedCharacters(), auto, "poe1");
   const lastAuto = useRef({ runs: -1, at: 0 });
   useEffect(() => {
     lastAuto.current = { runs: -1, at: 0 };
-    if (auto) void loadLog();
+    if (auto) void loadLog(true);
   }, [auto, loadLog]);
   useEffect(() => {
     if (!auto || !session || busy) return;

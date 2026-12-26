@@ -226,7 +226,18 @@ The overlay (always on top, frameless, draggable, optional click-through)
 follows the log live: current area and its timer, maps per hour, deaths,
 level. Ideas for later from the same log: a trade sales log from whispers
 (earnings without OAuth, §3.5), league encounters and boss fight times from
-NPC dialogue lines, act timings when levelling.
+NPC dialogue lines.
+
+Story and both games (2026-12-26, v0.24.1): the tracker used to stay on the one
+log chosen, so PoE2 play showed PoE1's last session. Following live, it now reads
+the last line's time in each game's log every 10 s and follows the newer one
+(over a minute newer, so having both games open doesn't flip it); each Earnings
+panel follows its own game's only. `log_candidates` looks for "Path of Exile*"
+folders in the usual places on every drive, and beside the log already chosen.
+Campaign areas, known by their ids (`G3_4`, `C_G3_4`, `P1_2`; PoE1 `1_3_2`), are
+listed with act, time and deaths, each once however often it's visited; the
+overlay shows them while the story is what's being played. The character's name
+is kept per game, and gives way when the session levels another one.
 
 - Reads `logs/Client.txt` in the game folder (standalone and Steam installs
   differ; the user picks the folder once). Tails the file; never loads it all

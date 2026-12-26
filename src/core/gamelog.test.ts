@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { areaKind, clock, lastSession, parseLog, sessionStats, summarize } from "./gamelog";
+import { areaKind, campaignAct, clock, gameOfLog, lastLineTime, lastSession, logInUse, parseLog, sessionStats, summarize } from "./gamelog";
 
 const LOG = readFileSync(new URL("./__fixtures__/client-log.txt", import.meta.url), "utf8");
 const at = (hms: string) => new Date(`2026-11-01T${hms}`).getTime();
@@ -116,5 +116,71 @@ describe("PoE2's log", () => {
       line("2:03", ": You have entered Felled Hideout."),
     ].join("\n");
     expect(summarize(parseLog(log)).runs).toHaveLength(1);
+  });
+});
+
+describe("the campaign", () => {
+  const STORY = readFileSync(new URL("./__fixtures__/client-log-poe2-campaign.txt", import.meta.url), "utf8");
+  const story = parseLog(STORY);
+
+  it("tells an area's act from its id, in both games", () => {
+    expect(["G3_2_1", "C_G2_4", "P1_3", "1_3_2", "2_6_2"].map(campaignAct)).toEqual(["Act 3", "Act 2 (Cruel)", "Interlude 1", "Act 3", "Act 6"]);
+    expect(["MapAugury", "HideoutFelled", "G_Endgame_Town", "Delve_Main"].map(campaignAct)).toEqual([null, null, null, null]);
+  });
+
+  it("counts each PoE2 story area once, with its time and deaths, and no maps", () => {
+    const s = summarize(story);
+    expect(s.runs).toEqual([]);
+    expect(s.playing).toBe("campaign");
+    expect(s.zones.map((z) => [z.area, z.act, z.level, clock(z.active), z.deaths])).toEqual([
+      // 20:01:02–20:06:02 (opening the world map isn't leaving), and 20:09:02–20:10:02.
+      ["Infested Barrens", "Act 3", 34, "6:00", 2],
+      ["Jungle Ruins", "Act 3", 35, "2:00", 1],
+    ]);
+    expect(s.deaths).toBe(3);
+    expect(s.current).toMatchObject({ area: "Infested Barrens", kind: "other" });
+    expect(sessionStats(s)).toMatchObject({ zones: 2, maps: 0, medianZone: 4 * 60 * 1000 });
+  });
+
+  it("counts the character being played when the one named is another", () => {
+    expect(summarize(story, "Old_Character")).toMatchObject({ character: "Story_Exile", deaths: 3 });
+  });
+
+  it("goes back to maps once one is entered", () => {
+    const more = parseLog(
+      ['Generating level 65 area "MapAugury" with seed 9', "[SCENE] Set Source [Augury]", ": Story_Exile has been slain."]
+        .map((text, i) => `2026/12/20 20:11:0${i} 1 2 [INFO Client 1] ${text}`)
+        .join("\n"),
+    );
+    const s = summarize([...story, ...more]);
+    expect(s.playing).toBe("maps");
+    expect(s.runs).toMatchObject([{ area: "Augury", deaths: 1 }]);
+    expect(s.zones.map((z) => z.deaths)).toEqual([2, 1]);
+  });
+});
+
+describe("which game's log to follow", () => {
+  const line = (hms: string) => `2026/12/20 ${hms} 1 2 [INFO Client 1] anything\n`;
+  const poe1 = "C:\\Games\\Path of Exile\\logs\\Client.txt";
+  const poe2 = "C:\\Games\\Path of Exile 2\\logs\\Client.txt";
+  const last = (hms: string) => lastLineTime(line("10:00:00") + line(hms));
+
+  it("reads the game from the path and the last line's time from any line", () => {
+    expect([gameOfLog(poe1), gameOfLog(poe2)]).toEqual(["poe1", "poe2"]);
+    expect(last("20:00:00")).toBe(new Date("2026-12-20T20:00:00").getTime());
+    expect(lastLineTime("no times\n")).toBeNull();
+  });
+
+  it("switches to the log being written, and stays when neither is clearly newer", () => {
+    const logs = (a: string, b: string) => [
+      { path: poe1, last: last(a) },
+      { path: poe2, last: last(b) },
+    ];
+    expect(logInUse(poe1, logs("12:00:00", "20:00:00"))).toBe(poe2);
+    expect(logInUse(poe1, logs("20:00:00", "20:00:30"))).toBe(poe1);
+    expect(logInUse(poe2, logs("12:00:00", "20:00:00"))).toBe(poe2);
+    // The chosen log can't be read, or is empty.
+    expect(logInUse(poe1, [{ path: poe1, last: null }, { path: poe2, last: last("20:00:00") }])).toBe(poe2);
+    expect(logInUse(poe1, [{ path: poe1, last: null }])).toBe(poe1);
   });
 });

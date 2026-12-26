@@ -232,23 +232,57 @@ async fn pob_skills(app: tauri::AppHandle, xml: String) -> Result<Compared, Stri
         .map_err(|e| format!("Path of Building stopped: {e}"))?
 }
 
-/// Where the game keeps its log on Windows (standalone and Steam installs),
-/// for the run tracker (design doc §3.4).
-const LOG_CANDIDATES: [&str; 8] = [
-    r"C:\Program Files (x86)\Grinding Gear Games\Path of Exile\logs\Client.txt",
-    r"C:\Program Files\Grinding Gear Games\Path of Exile\logs\Client.txt",
-    r"C:\Program Files (x86)\Steam\steamapps\common\Path of Exile\logs\Client.txt",
-    r"C:\Program Files\Steam\steamapps\common\Path of Exile\logs\Client.txt",
-    r"C:\Program Files (x86)\Grinding Gear Games\Path of Exile 2\logs\Client.txt",
-    r"C:\Program Files\Grinding Gear Games\Path of Exile 2\logs\Client.txt",
-    r"C:\Program Files (x86)\Steam\steamapps\common\Path of Exile 2\logs\Client.txt",
-    r"C:\Program Files\Steam\steamapps\common\Path of Exile 2\logs\Client.txt",
+/// Folders, on any drive, that hold the games' own folders: standalone installs
+/// and Steam libraries (run tracker, design doc §3.4).
+const INSTALL_FOLDERS: [&str; 10] = [
+    r"Program Files (x86)\Grinding Gear Games",
+    r"Program Files\Grinding Gear Games",
+    r"Grinding Gear Games",
+    r"Games\Grinding Gear Games",
+    r"Games",
+    r"Program Files (x86)\Steam\steamapps\common",
+    r"Program Files\Steam\steamapps\common",
+    r"Steam\steamapps\common",
+    r"SteamLibrary\steamapps\common",
+    r"Games\SteamLibrary\steamapps\common",
 ];
 
-/// The usual places of the game's `Client.txt` that exist on this computer.
+/// The logs of the games installed in `dir`: "Path of Exile", "Path of Exile 2"
+/// and folder names that go on from those. Only names are looked at.
+fn game_logs_in(dir: &Path) -> Vec<String> {
+    let Ok(entries) = std::fs::read_dir(dir) else { return Vec::new() };
+    let mut logs: Vec<String> = entries
+        .flatten()
+        .filter(|e| e.file_name().to_string_lossy().to_lowercase().starts_with("path of exile"))
+        .map(|e| e.path().join("logs").join("Client.txt"))
+        .filter(|p| p.is_file())
+        .map(|p| p.to_string_lossy().into_owned())
+        .collect();
+    logs.sort();
+    logs
+}
+
+/// The games' `Client.txt` files found on this computer: in the usual places,
+/// and next to the game whose log is `known` (the other game is often there).
 #[tauri::command]
-fn log_candidates() -> Vec<String> {
-    LOG_CANDIDATES.iter().filter(|p| Path::new(p).is_file()).map(|p| p.to_string()).collect()
+async fn log_candidates(known: Option<String>) -> Result<Vec<String>, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        // <folder>\Path of Exile\logs\Client.txt
+        let beside = known.as_deref().filter(|p| log_path_allowed(p)).and_then(|p| Path::new(p).ancestors().nth(3));
+        let mut logs = beside.map(game_logs_in).unwrap_or_default();
+        for drive in ('C'..='Z').map(|d| format!(r"{d}:\")).filter(|d| Path::new(d).is_dir()) {
+            for folder in INSTALL_FOLDERS {
+                for log in game_logs_in(&Path::new(&drive).join(folder)) {
+                    if !logs.iter().any(|l| l.eq_ignore_ascii_case(&log)) {
+                        logs.push(log);
+                    }
+                }
+            }
+        }
+        logs
+    })
+    .await
+    .map_err(|e| format!("Could not look for the game's log: {e}"))
 }
 
 /// A chunk of the game log, from `from` to `to` (byte offsets); `size` is the file's size.
@@ -451,6 +485,21 @@ mod tests {
         std::fs::write(&other, "x\n").unwrap();
         assert!(read_log(other.to_str().unwrap(), Some(0), 0, 1 << 20).is_err());
         assert!(!log_path_allowed("C:\\Users\\me\\Documents\\notes.txt"));
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn finds_both_games_logs_in_an_install_folder() {
+        let dir = std::env::temp_dir().join(format!("poecheetah-games-{}", std::process::id()));
+        for game in ["Path of Exile", "Path of Exile 2", "Other Game"] {
+            std::fs::create_dir_all(dir.join(game).join("logs")).unwrap();
+            std::fs::write(dir.join(game).join("logs").join("Client.txt"), "x\n").unwrap();
+        }
+        // Installed but never started: no log yet.
+        std::fs::create_dir_all(dir.join("Path of Exile 2 - test")).unwrap();
+        let log = |game: &str| dir.join(game).join("logs").join("Client.txt").to_string_lossy().into_owned();
+        assert_eq!(game_logs_in(&dir), [log("Path of Exile 2"), log("Path of Exile")]);
+        assert!(game_logs_in(&dir.join("missing")).is_empty());
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
