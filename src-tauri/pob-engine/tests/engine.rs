@@ -667,6 +667,22 @@ fn finds_poe2_passives_without_quest_rewards_and_leaves_the_build_unchanged() {
 }
 
 #[test]
+fn names_poe2_passives_as_the_games_build_planner_does() {
+    let Some(dir) = pob_dir_of(Game::Poe2) else { return };
+    let engine = Engine::start(&dir).expect("engine starts");
+    let result = engine.passives(STORMWEAVER, Mode::Configured).expect("passives");
+    assert_eq!(result["planner"]["ascendancy"], "Sorceress1");
+    let allocated: Vec<&str> = result["planner"]["allocated"].as_array().expect("allocated").iter().map(|p| p["id"].as_str().expect("id")).collect();
+    assert!(!allocated.is_empty());
+    assert!(allocated.iter().all(|id| !id.ends_with("Start")), "{allocated:?}");
+    for c in result["candidates"].as_array().expect("candidates") {
+        let path = c["path"].as_array().expect("path");
+        assert_eq!(path.len(), c["via"].as_array().expect("via").len() + 1, "{c}");
+        assert!(path.iter().all(|id| !allocated.contains(&id.as_str().expect("id"))), "{c}");
+    }
+}
+
+#[test]
 fn tries_poe2_items_and_uniques() {
     let Some(dir) = pob_dir_of(Game::Poe2) else { return };
     let engine = Engine::start(&dir).expect("engine starts");

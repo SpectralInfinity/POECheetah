@@ -30,6 +30,7 @@ usage log: `docs/progress.md`.
   `scripts/fetch-pob.sh`; run it before `cargo test` or `npm run tauri dev`.
   PoE2's goes to `src-tauri/pob2/`. Bump PoB by editing `src-tauri/pob-version.txt`
   (PoE1) or `src-tauri/pob2-version.txt` (PoE2: only the repo's `v0.x` tags).
+  With a PoE2 bump, run `scripts/gen-tree-changes.py` for the new patch.
 - `.github/workflows/` — CI: tests on Linux; Windows installer on `windows-latest`.
   To save Actions minutes and storage, CI runs tests on pull requests only (not
   on branch pushes or merges to `main`; run the tests locally before pushing),

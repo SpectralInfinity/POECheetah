@@ -1,0 +1,519 @@
+[
+ {
+  "patch": "1.0.1",
+  "from": "1.0.0c",
+  "changes": {
+   "32905": {
+    "name": "Entwined Realities",
+    "before": [
+     "Non-Keystone Passive Skills in Medium Radius of allocated Keystone Passive Skills can be allocated without being connected to your tree"
+    ],
+    "after": [
+     "Non-Keystone Passive Skills in Very Large Radius of allocated Keystone Passive Skills can be allocated without being connected to your tree"
+    ]
+   },
+   "43250": {
+    "name": "Adaptive Skin",
+    "before": [
+     "+1% to Maximum Resistances of each Elemental Damage Type you have been Hit with Recently"
+    ],
+    "after": [
+     "+2% to Maximum Resistances of each Elemental Damage Type you have been Hit with Recently"
+    ]
+   },
+   "39640": {
+    "name": "Shaper of Storms",
+    "before": [
+     "All Damage from Hits Contributes to Shock Chance"
+    ],
+    "after": [
+     "All Damage from Hits Contributes to Chill Magnitude",
+     "All Damage from Hits Contributes to Shock Chance"
+    ]
+   },
+   "18849": {
+    "name": "Shaper of Winter",
+    "before": [
+     "All Damage from Hits Contributes to Chill Magnitude"
+    ],
+    "after": null
+   },
+   "57373": {
+    "name": "Flammability Magnitude",
+    "before": [
+     "30% increased Flammability Magnitude"
+    ],
+    "after": [
+     "30% increased Flammability Magnitude",
+     "10% increased Ignite Magnitude"
+    ]
+   },
+   "38300": {
+    "name": "Flammability Magnitude",
+    "before": [
+     "30% increased Flammability Magnitude"
+    ],
+    "after": [
+     "30% increased Flammability Magnitude",
+     "10% increased Ignite Magnitude"
+    ]
+   },
+   "54911": {
+    "name": "Firestarter",
+    "before": [
+     "80% increased Flammability Magnitude",
+     "Enemies Ignited by you have -5% to Fire Resistance"
+    ],
+    "after": [
+     "80% increased Flammability Magnitude",
+     "Enemies Ignited by you have -15% to Fire Resistance"
+    ]
+   },
+   "39716": {
+    "name": "Flammability Magnitude",
+    "before": [
+     "30% increased Flammability Magnitude"
+    ],
+    "after": [
+     "30% increased Flammability Magnitude",
+     "10% increased Ignite Magnitude"
+    ]
+   },
+   "61170": {
+    "name": "Fire Damage",
+    "before": [
+     "10% increased Fire Damage"
+    ],
+    "after": [
+     "12% increased Fire Damage"
+    ]
+   },
+   "25763": {
+    "name": "Fire Damage",
+    "before": [
+     "10% increased Fire Damage"
+    ],
+    "after": [
+     "12% increased Fire Damage"
+    ]
+   },
+   "62963": {
+    "name": "Flamewalker",
+    "before": [
+     "Gain 15% of Damage as Extra Fire Damage while on Ignited Ground",
+     "40% reduced Magnitude of Ignite on you"
+    ],
+    "after": [
+     "Gain 15% of Damage as Extra Fire Damage while on Ignited Ground",
+     "40% reduced Magnitude of Ignite on you",
+     "5% reduced Movement Speed Penalty from using Fire Skills while moving"
+    ]
+   },
+   "17057": {
+    "name": "Lightning Damage",
+    "before": [
+     "10% increased Lightning Damage"
+    ],
+    "after": [
+     "12% increased Lightning Damage"
+    ]
+   },
+   "17025": {
+    "name": "Lightning Damage",
+    "before": [
+     "10% increased Lightning Damage"
+    ],
+    "after": [
+     "12% increased Lightning Damage"
+    ]
+   },
+   "13515": {
+    "name": "Stormwalker",
+    "before": [
+     "Gain 15% of Damage as Extra Lightning Damage while on Shocked Ground",
+     "40% reduced effect of Shock on you"
+    ],
+    "after": [
+     "Gain 15% of Damage as Extra Lightning Damage while on Shocked Ground",
+     "5% reduced Movement Speed Penalty from using Lightning Skills while moving",
+     "40% reduced effect of Shock on you"
+    ]
+   },
+   "11366": {
+    "name": "Volcanic Skin",
+    "before": [
+     "Gain 8% of Damage as Extra Fire Damage",
+     "+20% to Fire Resistance"
+    ],
+    "after": [
+     "Gain 10% of Damage as Extra Fire Damage",
+     "+20% to Fire Resistance"
+    ]
+   },
+   "39228": {
+    "name": "Fire Penetration",
+    "before": [
+     "Damage Penetrates 6% Fire Resistance"
+    ],
+    "after": [
+     "8% increased Fire Damage",
+     "Damage Penetrates 6% Fire Resistance"
+    ]
+   },
+   "62603": {
+    "name": "Fire Penetration",
+    "before": [
+     "Damage Penetrates 6% Fire Resistance"
+    ],
+    "after": [
+     "8% increased Fire Damage",
+     "Damage Penetrates 6% Fire Resistance"
+    ]
+   },
+   "46300": {
+    "name": "Flammability Magnitude",
+    "before": [
+     "30% increased Flammability Magnitude"
+    ],
+    "after": [
+     "8% increased Fire Damage",
+     "30% increased Flammability Magnitude"
+    ]
+   },
+   "52774": {
+    "name": "Flammability Magnitude",
+    "before": [
+     "30% increased Flammability Magnitude"
+    ],
+    "after": [
+     "8% increased Fire Damage",
+     "30% increased Flammability Magnitude"
+    ]
+   },
+   "5084": {
+    "name": "Flammability Magnitude",
+    "before": [
+     "30% increased Flammability Magnitude"
+    ],
+    "after": [
+     "8% increased Fire Damage",
+     "30% increased Flammability Magnitude"
+    ]
+   },
+   "35324": {
+    "name": "Burnout",
+    "before": [
+     "Ignites you inflict deal Damage 15% faster"
+    ],
+    "after": [
+     "+1 to Level of all Fire Skills",
+     "Ignites you inflict deal Damage 15% faster"
+    ]
+   },
+   "13333": {
+    "name": "Cold Damage",
+    "before": [
+     "10% increased Cold Damage"
+    ],
+    "after": [
+     "12% increased Cold Damage"
+    ]
+   },
+   "1700": {
+    "name": "Cold Damage",
+    "before": [
+     "10% increased Cold Damage"
+    ],
+    "after": [
+     "12% increased Cold Damage"
+    ]
+   },
+   "48699": {
+    "name": "Frostwalker",
+    "before": [
+     "Gain 15% of Damage as Extra Cold Damage while on Chilled Ground",
+     "40% reduced Effect of Chill on you"
+    ],
+    "after": [
+     "Gain 15% of Damage as Extra Cold Damage while on Chilled Ground",
+     "40% reduced Effect of Chill on you",
+     "5% reduced Movement Speed Penalty from using Cold Skills while moving"
+    ]
+   },
+   "18086": {
+    "name": "Breath of Ice",
+    "before": [
+     "Damage Penetrates 15% Cold Resistance",
+     "+10 to Intelligence"
+    ],
+    "after": [
+     "15% increased Cold Damage",
+     "Damage Penetrates 15% Cold Resistance",
+     "+10 to Intelligence"
+    ]
+   },
+   "32427": {
+    "name": "Cold Penetration",
+    "before": [
+     "Damage Penetrates 6% Cold Resistance"
+    ],
+    "after": [
+     "8% increased Cold Damage",
+     "Damage Penetrates 6% Cold Resistance"
+    ]
+   },
+   "62844": {
+    "name": "Cold Penetration",
+    "before": [
+     "Damage Penetrates 6% Cold Resistance"
+    ],
+    "after": [
+     "8% increased Cold Damage",
+     "Damage Penetrates 6% Cold Resistance"
+    ]
+   },
+   "24655": {
+    "name": "Breath of Fire",
+    "before": [
+     "Damage Penetrates 15% Fire Resistance",
+     "+10 to Strength"
+    ],
+    "after": [
+     "15% increased Fire Damage",
+     "Damage Penetrates 15% Fire Resistance",
+     "+10 to Strength"
+    ]
+   },
+   "42127": {
+    "name": "Fire Penetration",
+    "before": [
+     "Damage Penetrates 6% Fire Resistance"
+    ],
+    "after": [
+     "8% increased Fire Damage",
+     "Damage Penetrates 6% Fire Resistance"
+    ]
+   },
+   "41573": {
+    "name": "Fire Penetration",
+    "before": [
+     "Damage Penetrates 6% Fire Resistance"
+    ],
+    "after": [
+     "8% increased Fire Damage",
+     "Damage Penetrates 6% Fire Resistance"
+    ]
+   },
+   "14363": {
+    "name": "Lightning Penetration",
+    "before": [
+     "Damage Penetrates 6% Lightning Resistance"
+    ],
+    "after": [
+     "8% increased Lightning Damage",
+     "Damage Penetrates 6% Lightning Resistance"
+    ]
+   },
+   "61338": {
+    "name": "Breath of Lightning",
+    "before": [
+     "Damage Penetrates 15% Lightning Resistance",
+     "+10 to Dexterity"
+    ],
+    "after": [
+     "15% increased Lightning Damage",
+     "Damage Penetrates 15% Lightning Resistance",
+     "+10 to Dexterity"
+    ]
+   },
+   "4776": {
+    "name": "Lightning Penetration",
+    "before": [
+     "Damage Penetrates 6% Lightning Resistance"
+    ],
+    "after": [
+     "8% increased Lightning Damage",
+     "Damage Penetrates 6% Lightning Resistance"
+    ]
+   },
+   "21560": {
+    "name": "Cold and Lightning Damage",
+    "before": [
+     "8% increased Cold Damage",
+     "8% increased Lightning Damage"
+    ],
+    "after": [
+     "10% increased Cold Damage",
+     "10% increased Lightning Damage"
+    ]
+   },
+   "17044": {
+    "name": "Cold and Lightning Damage",
+    "before": [
+     "8% increased Cold Damage",
+     "8% increased Lightning Damage"
+    ],
+    "after": [
+     "10% increased Cold Damage",
+     "10% increased Lightning Damage"
+    ]
+   },
+   "19125": {
+    "name": "Potent Incantation",
+    "before": [
+     "30% increased Spell Damage",
+     "5% reduced Cast Speed"
+    ],
+    "after": [
+     "25% increased Spell Damage",
+     "25% increased Mana Cost Efficiency while on Low Mana"
+    ]
+   },
+   "53287": {
+    "name": "Engineering Enigma",
+    "before": [
+     "Skills which Throw Traps have +1 Cooldown Use"
+    ],
+    "after": [
+     "Skills which Throw Traps have +1 Cooldown use"
+    ]
+   },
+   "33964": {
+    "name": "Trap Cooldown Recovery Rate",
+    "before": [
+     "10% increased Cooldown Recovery Rate for throwing Traps"
+    ],
+    "after": [
+     "10% reduced Trap Detonation Time"
+    ]
+   },
+   "64295": {
+    "name": "Trap Cooldown Recovery Rate",
+    "before": [
+     "10% increased Cooldown Recovery Rate for throwing Traps"
+    ],
+    "after": [
+     "10% reduced Trap Detonation Time"
+    ]
+   },
+   "27417": {
+    "name": "Prospero's Pact",
+    "before": [
+     "Traps Triggered by breaking Stealth grant bonuses to the skills they Trigger based on order Triggered: •First Trap: 11% chance for Damage with Hits to be Lucky •Second Trap: 33% chance for Damage with Hits to be Lucky •Third Trap: 66% chance for Damage with Hits to be Lucky"
+    ],
+    "after": [
+     "15% reduced Trap Detonation Time",
+     "40% increased Critical Damage Bonus with Traps"
+    ]
+   },
+   "15622": {
+    "name": "Target: Cadigan's Forge",
+    "before": [
+     "You infiltrated the forges of Kalguur, and returned with the secrets of Runeforging:",
+     "• +1 to maximum Runic Ward per 5 Armour and Evasion on Equipped Body Armour",
+     "• +2 to maximum Runic Ward per 5 Energy Shield on Equipped Body Armour",
+     "• Chosen Skill has 100% increased Runic Ward Cost Efficiency and no Reservation"
+    ],
+    "after": [
+     "You infiltrated the forges of Kalguur, and returned with the secrets of Runeforging:",
+     "• +1 to maximum Runic Ward per 5 Armour and Evasion on Equipped Body Armour",
+     "• +2 to maximum Runic Ward per 5 Energy Shield on Equipped Body Armour",
+     "• Chosen Skill has 100% increased Runic Ward Cost Efficiency and no base Reservation"
+    ]
+   },
+   "58418": {
+    "name": "Expert Planning",
+    "before": [
+     "Non-Instant Skills with Cooldowns have +1 Cooldown Use",
+     "30% increased Cooldown Recovery Rate"
+    ],
+    "after": [
+     "Non-Instant Skills with Cooldowns have +1 Cooldown use",
+     "30% increased Cooldown Recovery Rate"
+    ]
+   }
+  }
+ },
+ {
+  "patch": "1.0.0c",
+  "from": "1.0.0",
+  "changes": {
+   "5284": {
+    "name": "Shredding Force",
+    "before": [
+     "10% increased Critical Damage Bonus for each Enemy you've Pinned in the past 8 seconds"
+    ],
+    "after": [
+     "10% increased Critical Damage Bonus for each Enemy you've Pinned in the past 8 seconds, up to 50%"
+    ]
+   },
+   "5252": {
+    "name": "Lightning Strikes",
+    "before": [
+     "Conduit of the Stormy Seas also Triggers Brinerot Arc when you use a Strike within the its radius"
+    ],
+    "after": [
+     "Conduit of the Stormy Seas also Triggers Brinerot Arc when you use a Strike within its radius"
+    ]
+   },
+   "55060": {
+    "name": "Shrapnel",
+    "before": [
+     "30% chance to Pierce an Enemy",
+     "Projectiles have 10% chance to Chain an additional time from terrain"
+    ],
+    "after": [
+     "+30% Surpassing chance to Pierce a target",
+     "Projectiles have 10% chance to Chain an additional time from terrain"
+    ]
+   },
+   "51728": {
+    "name": "Pierce Chance",
+    "before": [
+     "15% chance to Pierce an Enemy"
+    ],
+    "after": [
+     "+15% Surpassing chance to Pierce a target"
+    ]
+   },
+   "6505": {
+    "name": "Pierce Chance",
+    "before": [
+     "15% chance to Pierce an Enemy"
+    ],
+    "after": [
+     "+15% Surpassing chance to Pierce a target"
+    ]
+   },
+   "42781": {
+    "name": "Clean Shot",
+    "before": [
+     "15% chance to Pierce an Enemy",
+     "15% increased Projectile Damage"
+    ],
+    "after": [
+     "+15% Surpassing chance to Pierce a target",
+     "15% increased Projectile Damage"
+    ]
+   },
+   "4534": {
+    "name": "Piercing Shot",
+    "before": [
+     "50% chance to Pierce an Enemy"
+    ],
+    "after": [
+     "+50% Surpassing chance to Pierce a target"
+    ]
+   },
+   "31918": {
+    "name": "Pierce Chance",
+    "before": [
+     "15% chance to Pierce an Enemy"
+    ],
+    "after": [
+     "+15% Surpassing chance to Pierce a target"
+    ]
+   }
+  }
+ }
+]

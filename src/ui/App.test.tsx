@@ -320,6 +320,37 @@ describe("the build's screens", () => {
   });
 });
 
+describe("PoE2's passive tree", () => {
+  const trapper = toPoe2(build()).replace('nodes="1,2,3"', 'nodes="1,54911"');
+
+  it("saves the next passives for the game's build planner, for PoE2 builds only", async () => {
+    render(<App />);
+    await addBuild("Trapper", trapper);
+    open("Improve");
+    fireEvent.click(button("Find passives"));
+    fireEvent.click(await screen.findByRole("button", { name: "Show these in PoE2" }));
+    expect((await screen.findByRole("status")).textContent).toContain('choose "Trapper (POE Cheetah)"');
+    // Another goal is another list, not saved yet.
+    fireEvent.change(screen.getByLabelText("Goal"), { target: { value: "damage" } });
+    expect(screen.queryByRole("status")).toBeNull();
+
+    fireEvent.click(button("+ Add build"));
+    await addBuild();
+    open("Improve");
+    fireEvent.click(button("Find passives"));
+    await screen.findByText(/points spent/);
+    expect(screen.queryByRole("button", { name: "Show these in PoE2" })).toBeNull();
+  });
+
+  it("shows which of the build's passives a patch changed", async () => {
+    render(<App />);
+    await addBuild("Trapper", trapper);
+    const panel = screen.getByRole("heading", { name: "Your passives changed by patches" }).closest("section")!;
+    expect(within(panel).getAllByRole("listitem")).toHaveLength(1);
+    expect(panel.textContent).toContain("-15% to Fire Resistance");
+  });
+});
+
 describe("What should I do next?", () => {
   const panel = () => within(screen.getByRole("heading", { name: /^What should I do next\?/ }).closest("section")!);
   const titles = () => panel().getAllByRole("listitem").map((li) => li.querySelector("strong")!.textContent);

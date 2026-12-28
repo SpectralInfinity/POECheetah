@@ -59,6 +59,12 @@ export async function passives(xml: string, mode: Mode): Promise<PassiveResult> 
   return invoke<PassiveResult>("pob_passives", { xml, mode });
 }
 
+/** Saves a build file in PoE2's build planner folder; returns its path. */
+export async function saveBuildFile(name: string, content: string): Promise<string> {
+  if (!isTauri()) return "preview (nothing is saved in the browser)";
+  return invoke<string>("build_file_save", { name, content });
+}
+
 /** Each named unique tried in every slot it fits, and flask mods, in `mode` (up to a minute). */
 export async function upgrades(xml: string, mode: Mode, uniques: string[]): Promise<UpgradeResult> {
   if (!isTauri()) return previewUpgrades(xml, mode, uniques);
@@ -256,6 +262,7 @@ function previewAnalysis(xml: string): Analysis {
 function previewPassives(xml: string, mode: Mode): PassiveResult {
   const full = previewResult(xml).stats;
   const before: Stats = { ...full, CombinedDPS: full.CombinedDPS * (mode === "configured" ? 1 : mode === "conservative" ? 0.53 : 0.3) };
+  const poe2 = gameOf(xml) === "poe2";
   let id = 0;
   const node = (
     kind: PassiveCandidate["kind"],
@@ -272,11 +279,13 @@ function previewPassives(xml: string, mode: Mode): PassiveResult {
     lines,
     points,
     via: Array.from({ length: Math.max(0, points - 1) }, (_, i) => (i === 0 ? "Intelligence" : "Poison Damage")),
+    ...(poe2 ? { path: Array.from({ length: points }, (_, i) => `preview${id}_${i}`) } : {}),
     stats: { ...before, CombinedDPS: before.CombinedDPS * (1 + dps), TotalEHP: before.TotalEHP * (1 + ehp) },
     ...extra,
   });
   return {
     before,
+    ...(poe2 ? { planner: { ascendancy: "Monk3", allocated: [{ id: "preview_start", choice: "Dexterity" }] } } : {}),
     level: Number(xml.match(/<Build\b[^>]*\slevel="(\d+)"/)?.[1] ?? 90),
     pointsUsed: 112,
     extraPoints: 0,

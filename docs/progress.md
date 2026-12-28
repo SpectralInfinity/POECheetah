@@ -503,6 +503,10 @@
   row; the owner's report. Check once in the installed app: in PoE2's campaign, the
   overlay names the area you're in, its act and your deaths within a few seconds.
 
+- **PoE2's in-game Build Planner and patch changes (§3.22, built 2026-12-28 as v0.25.0):**
+  not a session row; owner's request. Check once in the installed app: "Show these in
+  PoE2" saves the file, PoE2 lists it, and the picks are highlighted with their notes.
+
 ## Usage log (claude.ai → Settings → Usage)
 
 | Date | Session | Window before → after | Weekly before → after | Notes |
@@ -520,3 +524,4 @@
 | 2026-11-18 – 11-28 | 10 (parts 2, 3), patch impact; roadmap rows 12–13 | ? → 69% | (weekly reset) → 13% | Same conversation; Fates (v0.16.0), mercenaries (v0.17.0), patch impact (v0.18.0, released 2026-11-28); includes comparing three Fireball of Radiation builds with the engine (gem, passive and gear tests) that led to rows 12 and 13 |
 | 2026-12-25 | PoE2 support (v0.22.0) | not recorded | not recorded | Owner's request, alongside the bug fixes (v0.21.1) and the map search text |
 | 2026-12-25 | Budget upgrade sets (v0.24.0) | not recorded | not recorded | Owner's request |
+| 2026-12-28 | PoE2 Build Planner file, patch changes (v0.25.0) | not recorded | not recorded | Owner's request |
