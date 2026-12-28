@@ -28,6 +28,7 @@ import { useOnce } from "./once";
 import { NextPassives } from "./Passives";
 import { ReadinessPanel } from "./Readiness";
 import { Screen, screenFor, screensFor, type ScreenId } from "./screens";
+import { TreeChangesPanel } from "./TreeChanges";
 import { saveCountAssumptions, saveGoal, savedCountAssumptions, savedGoal } from "./settings";
 import { ItemUpgrades, type RareSearchFn } from "./Upgrades";
 import { WickermanPanel } from "./Wickerman";
@@ -287,6 +288,8 @@ export function BuildView(props: {
           />
         )}
 
+        {game === "poe2" && xml && <TreeChangesPanel xml={xml} />}
+
         {latest.stats && previous?.stats && !custom && <Changes before={previous.stats} after={latest.stats} since={previous.addedAt} />}
 
         {stats && <Health findings={checkBuild(stats, latest.summary.level, game)} />}
@@ -368,6 +371,7 @@ export function BuildView(props: {
         {stats && (
           <NextPassives
             key={`p${variant}`}
+            build={build.name}
             game={game}
             mainSkill={mainSkill}
             goal={goal}

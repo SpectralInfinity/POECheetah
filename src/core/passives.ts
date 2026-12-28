@@ -15,6 +15,8 @@ export interface PassiveCandidate {
   points: number;
   /** Unallocated nodes on the way, nearest to the node last. */
   via: string[];
+  /** PoE2: the game's ids of the passives to allocate, the node itself last. */
+  path?: string[];
   /** For a mastery swap: the effect it replaces. */
   replaces?: string[];
   /** The build's stats with the node and its path allocated. */
@@ -33,6 +35,15 @@ export interface PassiveResult {
   allocated?: string[];
   candidates: PassiveCandidate[];
   masterySwaps: PassiveCandidate[];
+  /** PoE2: the tree as the game's build planner names it (`buildFile.ts`). */
+  planner?: PlannerTree;
+}
+
+export interface PlannerTree {
+  /** The game's ascendancy id, e.g. "Monk3"; missing without an ascendancy. */
+  ascendancy?: string;
+  /** The passives taken, with their weapon set and the attribute or option chosen. */
+  allocated: { id: string; weaponSet?: number; choice?: string }[];
 }
 
 export const ASCENDANCY_POINTS = 8;

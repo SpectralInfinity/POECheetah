@@ -525,6 +525,40 @@ local function freeMasteryEffects(node)
 	return effects
 end
 
+--- A node's PassiveSkills id (e.g. "strength89"), which PoE2's build planner knows it by.
+local function plannerId(node)
+	local treeNode = build.spec.tree.nodes[node.id]
+	return treeNode and treeNode.stringId or node.stringId
+end
+
+--- The build's tree for PoE2's in-game build planner (design doc §3.22): the
+--- allocated passives a player spends points on, with their weapon set and
+--- the attribute or option chosen; nil for PoE1.
+local function plannerTree()
+	if not poe2 then return nil end
+	local spec = build.spec
+	local allocated = array({})
+	for id, node in pairs(spec.allocNodes) do
+		local stringId = plannerId(node)
+		if stringId and node.type ~= "ClassStart" and node.type ~= "AscendClassStart"
+			and not node.isQuestReward and not node.isFreeAllocate then
+			local override = spec.hashOverrides[id]
+			local choice = override and override.dn
+			-- An option's name can say nothing ("Choice of Power"); its last line is what sets it apart.
+			if choice and not node.isAttribute and override.sd and #override.sd > 0 then
+				choice = choice .. " (" .. override.sd[#override.sd] .. ")"
+			end
+			local mode = node.allocMode or 0
+			allocated[#allocated + 1] = { id = stringId, weaponSet = mode > 0 and mode or nil,
+				choice = choice }
+		end
+	end
+	table.sort(allocated, function(a, b) return a.id < b.id end)
+	local class = spec.tree.classes[spec.curClassId]
+	local ascendancy = class and class.classes[spec.curAscendClassId]
+	return { ascendancy = ascendancy and ascendancy.internalId or nil, allocated = allocated }
+end
+
 --- Unallocated nodes on the way to `node`, as PoB paths them (the node included).
 local function pathTo(node)
 	local nodes, via = {}, array({})
@@ -564,9 +598,20 @@ passivesNow = function()
 	local candidates, swaps = array({}), array({})
 	local cache = {}
 
+	--- Planner ids of the passives to allocate for `node`, the node last.
+	local function plannerPath(node)
+		local ids = array({})
+		for _, n in ipairs(node.path or {}) do
+			if not n.alloc and n ~= node then ids[#ids + 1] = plannerId(n) end
+		end
+		ids[#ids + 1] = plannerId(node)
+		return ids
+	end
+
 	--- Calculates `entry` (a candidate) with `override` and adds it to `list`.
 	local function add(list, entry, override)
 		entry.via = entry.via or array({})
+		if poe2 then entry.path = plannerPath(spec.nodes[entry.id]) end
 		entry.stats = pick(calcFunc(override), PASSIVE_KEYS)
 		list[#list + 1] = entry
 	end
@@ -601,7 +646,7 @@ passivesNow = function()
 					cache[node.modKey] = pick(calcFunc({ addNodes = { [node] = true } }), PASSIVE_KEYS)
 				end
 				candidates[#candidates + 1] = { id = node.id, kind = kind, name = node.dn, lines = nodeLines(node),
-					points = 1, via = array({}), stats = cache[node.modKey] }
+					points = 1, via = array({}), path = poe2 and plannerPath(node) or nil, stats = cache[node.modKey] }
 			else
 				local nodes, via = pathTo(node)
 				add(candidates, { id = node.id, kind = kind, name = node.dn, lines = nodeLines(node), points = dist, via = via },
@@ -640,6 +685,7 @@ passivesNow = function()
 		end)(),
 		candidates = candidates,
 		masterySwaps = swaps,
+		planner = plannerTree(),
 	}
 end
 

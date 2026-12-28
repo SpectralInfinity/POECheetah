@@ -285,6 +285,38 @@ async fn log_candidates(known: Option<String>) -> Result<Vec<String>, String> {
     .map_err(|e| format!("Could not look for the game's log: {e}"))
 }
 
+/// The file name of a build file: the build's name without characters Windows
+/// refuses. Always starts with "POE Cheetah", so it can't replace another file.
+fn build_file_name(name: &str) -> String {
+    let clean: String = name.chars().map(|c| if c.is_control() || r#"<>:"/\|?*"#.contains(c) { ' ' } else { c }).take(80).collect();
+    let clean = clean.split_whitespace().collect::<Vec<_>>().join(" ");
+    let clean = clean.trim_end_matches('.').trim_end();
+    if clean.is_empty() { "POE Cheetah.build".into() } else { format!("POE Cheetah - {clean}.build") }
+}
+
+/// Writes a build file into PoE2's build planner folder under `documents`.
+fn write_build_file(documents: &Path, name: &str, content: &str) -> Result<String, String> {
+    serde_json::from_str::<serde_json::Value>(content).map_err(|e| format!("Not a build file: {e}"))?;
+    let game = documents.join("My Games").join("Path of Exile 2");
+    if !game.is_dir() {
+        return Err(format!("Could not find PoE2's folder ({}). Start PoE2 once on this computer, then try again.", game.display()));
+    }
+    let folder = game.join("BuildPlanner");
+    std::fs::create_dir_all(&folder).map_err(|e| format!("Could not create {}: {e}", folder.display()))?;
+    let path = folder.join(build_file_name(name));
+    std::fs::write(&path, content).map_err(|e| format!("Could not save {}: {e}", path.display()))?;
+    Ok(path.to_string_lossy().into_owned())
+}
+
+/// Saves a build for PoE2's in-game build planner (design doc §3.22); returns the file's path.
+#[tauri::command]
+async fn build_file_save(app: tauri::AppHandle, name: String, content: String) -> Result<String, String> {
+    let documents = app.path().document_dir().map_err(|e| format!("Could not find your Documents folder: {e}"))?;
+    tauri::async_runtime::spawn_blocking(move || write_build_file(&documents, &name, &content))
+        .await
+        .map_err(|e| format!("Could not save the build file: {e}"))?
+}
+
 /// A chunk of the game log, from `from` to `to` (byte offsets); `size` is the file's size.
 #[derive(Debug, PartialEq, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -439,6 +471,7 @@ pub fn run() {
             build_link_get,
             log_candidates,
             log_read,
+            build_file_save,
             account::poe_session_set,
             account::poe_session_clear,
             account::poe_session_status,
@@ -501,6 +534,21 @@ mod tests {
         assert_eq!(game_logs_in(&dir), [log("Path of Exile 2"), log("Path of Exile")]);
         assert!(game_logs_in(&dir.join("missing")).is_empty());
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn saves_build_files_only_in_poe2s_planner_folder() {
+        assert_eq!(build_file_name(r"..\..\Null: Trap?."), "POE Cheetah - .. .. Null Trap.build");
+        assert_eq!(build_file_name("  "), "POE Cheetah.build");
+        let documents = std::env::temp_dir().join(format!("poecheetah-planner-{}", std::process::id()));
+        assert!(write_build_file(&documents, "Trap", "{}").unwrap_err().contains("Start PoE2 once"));
+        let game = documents.join("My Games").join("Path of Exile 2");
+        std::fs::create_dir_all(&game).unwrap();
+        assert!(write_build_file(&documents, "Trap", "not json").is_err());
+        let path = write_build_file(&documents, "Trap", r#"{"name":"Trap"}"#).unwrap();
+        assert_eq!(Path::new(&path), game.join("BuildPlanner").join("POE Cheetah - Trap.build"));
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), r#"{"name":"Trap"}"#);
+        std::fs::remove_dir_all(&documents).unwrap();
     }
 
     #[test]
